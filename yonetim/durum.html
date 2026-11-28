@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0B0B0B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Kontrol merkezi · Birlikte İyilik</title>
+<link rel="manifest" href="/yonetim/durum.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-square.png">
+<link rel="apple-touch-icon" href="/images/favicon-square.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!--
+  Takip paneli (kontrol merkezi). Duvardaki tablette sürekli açık kalır.
+  Bu dosyada veri YOKTUR (depo herkese açık). Veri /api/durum'dan yalnızca panel şifresiyle
+  ya da yönetim oturumuyla gelir; sunucudaki toplayıcının anlık görüntüsüdür.
+  Düzen (Uğur'la kararlaştırıldı, 28 Kasım 2026): tek ana ekran, dönmez. Solda durum ve siteler,
+  sağda noktalı harita, altta canlı ders, sunucu ve 8 saniyede bir değişen kart. Her şey
+  yolundayken renk yok; sarı yalnız dikkat, kırmızı yalnız sorun için. Dokununca ayrıntı açılır.
+-->
+<style>
+:root{
+  --g0:#0B0B0B;--g1:#1A1A1A;--g2:#333333;--g3:#6B6B6B;--g4:#D9D9D9;--g5:#FFFFFF;
+  --dikkat:#E8B04B;--sorun:#FF5A4E;
+  --yumusak:cubic-bezier(.22,.8,.2,1);
+  --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#050505;color:var(--g4);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+.sahne{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+.ekran{flex:none;width:1280px;height:800px;position:relative;overflow:hidden;overflow:clip;transform-origin:center;border-radius:24px;background:var(--g0);isolation:isolate;user-select:none;transition:filter 2s var(--yumusak)}
+.ekran.gece{filter:brightness(.55) contrast(.95)}
+.isik{position:absolute;border-radius:50%;pointer-events:none;z-index:-1;transition:background 1.2s var(--yumusak)}
+.isik.i1{width:900px;height:900px;left:-420px;top:-460px;background:radial-gradient(circle,rgba(255,255,255,.075),rgba(255,255,255,0) 60%);animation:kay 40s ease-in-out infinite alternate}
+.isik.i2{width:900px;height:900px;right:-460px;bottom:-500px;background:radial-gradient(circle,rgba(255,255,255,.06),rgba(255,255,255,0) 60%);animation:kay 48s ease-in-out infinite alternate-reverse}
+@keyframes kay{to{transform:translate(60px,40px)}}
+.ekran.sorunlu .isik.i1{background:radial-gradient(circle,rgba(255,90,78,.10),rgba(255,90,78,0) 60%)}
+.gizli{display:none!important}
+
+.kart{position:absolute;border-radius:28px;background:linear-gradient(180deg,#1d1d1d 0%,#151515 100%);border:1px solid rgba(255,255,255,.06);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 40px 80px -30px rgba(0,0,0,.85);overflow:hidden;transition:transform .5s var(--yumusak),opacity .8s var(--yumusak)}
+.dokunur{cursor:pointer}
+.kart.dokunur:active{transform:scale(.985)}
+.etiket{font-size:14px;color:var(--g3);letter-spacing:.01em}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* bağlantı koptu: ekran grileşir */
+.ekran.baglanti .kart:not(#durum):not(.ayrinti){opacity:.42;filter:grayscale(1)}
+.ekran.baglanti .isaret{background:var(--g3);box-shadow:none}
+.ekran.baglanti .isaret::before,.ekran.baglanti .isaret::after{animation:none;opacity:0}
+
+.ust{position:absolute;left:36px;right:36px;top:24px;height:44px;display:flex;align-items:center}
+.imza{font-weight:500;font-size:17px;color:var(--g5);letter-spacing:-.01em}
+.imza span{color:var(--g3);font-weight:400;margin-left:10px}
+.saat{margin-left:auto;display:flex;align-items:baseline;gap:14px}
+.saat small{font-size:15px;color:var(--g3)}
+.saat b{font:400 28px/1 var(--mono);color:var(--g5);letter-spacing:-.02em}
+
+#durum{left:32px;top:84px;width:400px;height:230px;padding:30px 32px}
+.isaret{position:relative;width:14px;height:14px;border-radius:50%;background:var(--g5);box-shadow:0 0 18px rgba(255,255,255,.55);transition:background .8s,box-shadow .8s}
+.isaret::before,.isaret::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid rgba(255,255,255,.5);animation:halka 3.6s var(--yumusak) infinite}
+.isaret::after{animation-delay:1.8s}
+@keyframes halka{from{transform:scale(1);opacity:.8}to{transform:scale(4.2);opacity:0}}
+.ekran.sorunlu .isaret{background:var(--sorun);box-shadow:0 0 22px rgba(255,90,78,.8)}
+.ekran.sorunlu .isaret::before,.ekran.sorunlu .isaret::after{border-color:rgba(255,90,78,.7);animation-duration:1.8s}
+.hukum{margin-top:28px;font-weight:500;font-size:42px;line-height:1.04;letter-spacing:-.035em;color:var(--g5);transition:color .8s}
+.hukum.uzun{font-size:34px}
+.ekran.sorunlu .hukum{color:#ff8278}
+.hukum-alt{margin-top:12px;font-size:17px;line-height:1.45;color:var(--g3);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cip{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:7px 14px 7px 12px;border-radius:20px;font-size:14px;color:var(--dikkat);background:rgba(232,176,75,.08);border:1px solid rgba(232,176,75,.22);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cip i{width:6px;height:6px;border-radius:50%;background:var(--dikkat);flex:none}
+.tazelik{position:absolute;right:30px;top:26px;font-size:13px;color:var(--g3);display:flex;align-items:center;gap:8px}
+.tazelik i{width:6px;height:6px;border-radius:50%;background:var(--g4);animation:nefes 2.4s ease-in-out infinite}
+.ekran.baglanti .tazelik i{animation:none;background:var(--g3)}
+@keyframes nefes{50%{opacity:.25}}
+
+#siteler{left:32px;top:330px;width:400px;height:230px;padding:22px 28px}
+.site{display:flex;align-items:center;height:40px;border-top:1px solid rgba(255,255,255,.05);font-size:18px;color:var(--g4);border-radius:12px;margin:0 -12px;padding:0 12px;transition:background .3s}
+.site:first-of-type{border-top:0}
+.site:hover{background:rgba(255,255,255,.03)}
+.site .nokta{width:7px;height:7px;border-radius:50%;background:var(--g4);margin-right:14px;flex:none;transition:background .6s,box-shadow .6s}
+.site .sag{margin-left:auto;display:flex;gap:14px;align-items:baseline}
+.site .sag span{font-size:14px;color:var(--g3)}
+.site .sag b{font:400 15px/1 var(--mono);color:var(--g3);min-width:52px;text-align:right}
+.site.sorun{color:#ff8278}
+.site.sorun .nokta{background:var(--sorun);box-shadow:0 0 12px var(--sorun);animation:nefes 1s ease-in-out infinite}
+.site.sorun .sag span,.site.sorun .sag b{color:#ff8278}
+.site.dikkat .nokta{background:var(--dikkat);box-shadow:0 0 10px rgba(232,176,75,.6)}
+.site.dikkat .sag span{color:var(--dikkat)}
+
+#harita{left:448px;top:84px;width:800px;height:476px}
+#haritaTuval{position:absolute;inset:0;width:800px;height:476px}
+.harita-ust{position:absolute;left:30px;top:24px}
+.harita-alt{position:absolute;right:30px;top:24px;display:flex;gap:36px;text-align:right}
+.harita-alt b{display:block;font:300 46px/1 var(--sans);letter-spacing:-.04em;color:var(--g5);font-variant-numeric:tabular-nums}
+.harita-alt span{font-size:14px;color:var(--g3)}
+.lisans{position:absolute;left:30px;bottom:18px;font-size:11px;color:#4a4a4a}
+
+#ders{left:32px;top:576px;width:400px;height:192px;padding:24px 28px}
+#sunucu{left:448px;top:576px;width:400px;height:192px;padding:24px 28px}
+#donen{left:864px;top:576px;width:384px;height:192px;padding:24px 28px}
+.buyuk{font:300 50px/1 var(--sans);letter-spacing:-.04em;color:var(--g5);font-variant-numeric:tabular-nums}
+.buyuk em{font-style:normal;font-size:17px;color:var(--g3);letter-spacing:0;margin-left:8px;font-weight:400}
+.ince{position:relative;height:4px;border-radius:2px;background:var(--g2);overflow:visible}
+.ince .dolu{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:linear-gradient(90deg,#8a8a8a,#fff);transition:width 1.4s var(--yumusak),background .6s}
+.ince .dolu.dikkat{background:linear-gradient(90deg,#8a6a2a,var(--dikkat))}
+.ince .dolu.sorun{background:linear-gradient(90deg,#8a2f29,var(--sorun))}
+.ince .tahmin{position:absolute;top:0;bottom:0;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 3px,transparent 3px 6px);transition:left 1.4s var(--yumusak),width 1.4s var(--yumusak)}
+.ince .esik{position:absolute;top:-4px;bottom:-4px;width:1px;background:rgba(255,255,255,.35)}
+.olcer{display:grid;grid-template-columns:72px 1fr 44px;align-items:center;gap:14px;height:28px;font-size:15px;color:var(--g3)}
+.olcer b{font:400 15px/1 var(--mono);color:var(--g4);text-align:right}
+.alt-not{margin-top:14px;font-size:14px;color:var(--g3);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alt-not b{color:var(--g4);font-weight:400}
+
+.donen-bas{display:flex;align-items:center;justify-content:space-between}
+.secici{display:flex;gap:6px}
+.secici i{width:18px;height:4px;border-radius:2px;background:var(--g2);overflow:hidden;position:relative}
+.secici i b{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--g4)}
+.yaprak{position:absolute;left:28px;right:28px;top:62px;opacity:0;transform:translateY(10px);transition:opacity .8s var(--yumusak),transform .8s var(--yumusak)}
+.yaprak.etkin{opacity:1;transform:none}
+.madde{display:flex;align-items:baseline;gap:12px;height:34px;font-size:16px;color:var(--g4);white-space:nowrap;overflow:hidden}
+.madde i{width:6px;height:6px;border-radius:50%;background:var(--g3);flex:none;transform:translateY(-2px)}
+.madde i.dikkat{background:var(--dikkat);box-shadow:0 0 10px rgba(232,176,75,.6)}
+.madde i.sorun{background:var(--sorun);box-shadow:0 0 10px rgba(255,90,78,.7)}
+.madde i.yayin{border-radius:1px;transform:translateY(-2px) rotate(45deg);background:var(--g4)}
+.madde time{font:400 14px/1 var(--mono);color:var(--g3);min-width:42px;flex:none}
+.madde span{color:var(--g3);font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.madde .metin{overflow:hidden;text-overflow:ellipsis;flex:none;max-width:70%}
+.bos{font-size:15px;color:var(--g3);line-height:1.5}
+
+.ortu{position:absolute;inset:0;background:rgba(5,5,5,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .5s var(--yumusak);z-index:8}
+.ortu.acik{opacity:1;pointer-events:auto}
+.ayrinti{position:absolute;left:448px;top:84px;width:800px;height:684px;z-index:9;padding:34px 38px;opacity:0;transform:translateY(24px) scale(.98);pointer-events:none;transition:opacity .55s var(--yumusak),transform .55s var(--yumusak);overflow-y:auto}
+.ayrinti.acik{opacity:1;transform:none;pointer-events:auto}
+.ayrinti{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.14) transparent}
+.ayrinti::-webkit-scrollbar{width:6px}.ayrinti::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:3px}.ayrinti::-webkit-scrollbar-track{background:transparent}
+.kapat{position:absolute;right:26px;top:24px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--g4);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ayrinti h2{margin:6px 0 0;font-weight:500;font-size:34px;letter-spacing:-.03em;color:var(--g5)}
+.ayrinti .ozet{margin-top:8px;font-size:17px;color:var(--g3);line-height:1.5}
+.ayrinti .ozet b{color:var(--g4);font-weight:400}
+.serit{position:relative;height:30px;border-radius:15px;background:#121212;border:1px solid rgba(255,255,255,.05);overflow:hidden;margin-top:12px}
+.serit .ic{position:absolute;inset:6px;border-radius:9px;background:linear-gradient(90deg,#5a5a5a,#e9e9e9)}
+.serit .kesik{position:absolute;top:4px;bottom:4px;min-width:6px;border-radius:3px;background:var(--sorun);box-shadow:0 0 10px var(--sorun)}
+.sayilar{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
+.sayilar>div{padding:20px 22px;border-radius:20px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.05)}
+.sayilar b{display:block;margin-top:8px;font:300 34px/1.1 var(--sans);letter-spacing:-.03em;color:var(--g5)}
+.eksen{display:flex;justify-content:space-between;margin-top:8px;font:400 12px/1 var(--mono);color:var(--g3)}
+.ayrinti canvas{display:block;margin-top:18px}
+.ayrinti .madde{height:48px;font-size:17px;border-top:1px solid rgba(255,255,255,.05)}
+.metin-dugme{background:none;border:0;padding:0;margin-top:26px;font:inherit;font-size:14px;color:var(--g3);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* giriş */
+.giris{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:12;background:var(--g0)}
+.giris-kart{position:relative;width:440px;padding:40px 40px 34px}
+.giris h1{margin:22px 0 0;font-weight:500;font-size:32px;letter-spacing:-.03em;color:var(--g5)}
+.giris p{margin:10px 0 26px;font-size:16px;line-height:1.5;color:var(--g3)}
+.giris input{width:100%;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:#121212;color:var(--g5);font:400 17px var(--sans);padding:0 18px;outline:none;transition:border-color .3s}
+.giris input:focus{border-color:rgba(255,255,255,.35)}
+.giris button.ana{margin-top:14px;width:100%;height:52px;border-radius:16px;border:0;background:var(--g5);color:var(--g0);font:500 17px var(--sans);cursor:pointer;transition:opacity .2s}
+.giris button.ana:disabled{opacity:.5}
+.giris .hata{min-height:22px;margin-top:12px;font-size:14px;color:#ff8278}
+</style>
+</head>
+<body>
+<div class="sahne"><div class="ekran" id="ekran">
+  <div class="isik i1"></div><div class="isik i2"></div>
+
+  <div class="ust">
+    <div class="imza">Birlikte İyilik<span>Kontrol merkezi</span></div>
+    <div class="saat"><small id="tarih"></small><b id="saat"></b></div>
+  </div>
+
+  <section class="kart dokunur" id="durum" data-ayrinti="olaylar">
+    <div class="isaret"></div>
+    <div class="hukum" id="hukum">Bağlanıyor</div>
+    <div class="hukum-alt" id="hukumAlt">Sunucudan durum bilgisi alınıyor.</div>
+    <div class="cip gizli" id="cip"><i></i><span id="cipMetin"></span></div>
+    <div class="tazelik"><i></i><span id="tazelik"></span></div>
+  </section>
+
+  <section class="kart" id="siteler">
+    <div class="etiket" style="margin-bottom:8px">Siteler</div>
+    <div id="siteListesi"></div>
+  </section>
+
+  <section class="kart" id="harita">
+    <canvas id="haritaTuval"></canvas>
+    <div class="harita-ust"><div style="font-size:16px;color:var(--g5);font-weight:500">Canlı ziyaretler</div><div class="etiket" style="margin-top:4px">Her ışık sitelere gelen bir kişi</div></div>
+    <div class="harita-alt">
+      <div><b id="anlik">–</b><span>şu an sitelerde</span></div>
+      <div><b id="bugun">–</b><span>bugün ziyaretçi</span></div>
+    </div>
+    <div class="lisans">IP Geolocation by DB-IP · harita Natural Earth</div>
+  </section>
+
+  <section class="kart dokunur" id="ders" data-ayrinti="ders">
+    <div class="etiket">Canlı ders</div>
+    <div class="buyuk" style="margin-top:12px"><span id="dersSay">–</span><em id="dersAlt"></em></div>
+    <div style="display:flex;justify-content:space-between;margin-top:22px;font-size:14px;color:var(--g3)"><span>LiveKit bu ay · tahmini</span><span class="mono" style="color:var(--g4)" id="kotaMetin">–</span></div>
+    <div class="ince" style="margin-top:10px"><div class="dolu" id="kotaDolu" style="width:0"></div><div class="tahmin" id="kotaTahmin" style="left:0;width:0"></div></div>
+  </section>
+
+  <section class="kart dokunur" id="sunucu" data-ayrinti="sunucu">
+    <div class="etiket" style="margin-bottom:8px" id="sunucuBaslik">Sunucu</div>
+    <div class="olcer">İşlemci<div class="ince"><div class="dolu" id="cIslemci" style="width:0"></div><div class="esik" style="left:80%"></div></div><b id="vIslemci">–</b></div>
+    <div class="olcer">Bellek<div class="ince"><div class="dolu" id="cBellek" style="width:0"></div><div class="esik" style="left:85%"></div></div><b id="vBellek">–</b></div>
+    <div class="olcer">Disk<div class="ince"><div class="dolu" id="cDisk" style="width:0"></div><div class="esik" style="left:80%"></div></div><b id="vDisk">–</b></div>
+    <div class="alt-not" id="sunucuNot"></div>
+  </section>
+
+  <section class="kart dokunur" id="donen" data-ayrinti="olaylar">
+    <div class="donen-bas"><div class="etiket" id="donenAd">Yaklaşanlar</div><div class="secici"><i><b></b></i><i><b></b></i></div></div>
+    <div class="yaprak etkin" data-ad="Yaklaşanlar" id="yaklasanlar"></div>
+    <div class="yaprak" data-ad="Son olaylar" id="sonOlaylar"></div>
+  </section>
+
+  <div class="ortu" id="ortu"></div>
+  <section class="kart ayrinti" id="ayrinti"><button class="kapat" id="kapat" aria-label="Kapat">×</button><div id="ayrintiIc"></div></section>
+
+  <div class="giris gizli" id="giris">
+    <form class="kart giris-kart" id="girisFormu" autocomplete="on">
+      <div class="isaret"></div>
+      <h1>Kontrol merkezi</h1>
+      <p>Panel şifresini girin. Bu cihaz 90 gün boyunca hatırlanır.</p>
+      <input type="password" id="sifre" name="password" autocomplete="current-password" placeholder="Panel şifresi" required>
+      <button class="ana" type="submit" id="girisDugme">Aç</button>
+      <div class="hata" id="girisHata"></div>
+      <button class="metin-dugme" type="button" id="yoneticiGiris">Yönetici girişiyle aç</button>
+    </form>
+  </div>
+</div></div>
+
+<script>
+'use strict';
+const API = '/api/durum';
+const YENILEME = 10000, ESKIME = 120000, ZIYARET_GECIKME = 25000;
+const ekran = document.getElementById('ekran');
+const $ = (id) => document.getElementById(id);
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+function olcekle() { const k = Math.min((innerWidth - 8) / 1280, (innerHeight - 8) / 800); ekran.style.transform = `scale(${k})`; }
+addEventListener('resize', olcekle); olcekle();
+
+/* ── biçimlendirme (İstanbul saati) ── */
+const SAAT_BICIM = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' });
+const TARIH_BICIM = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'long', day: 'numeric', month: 'long' });
+const GUN_BICIM = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long' });
+const GUN_ANAHTAR = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' });
+const saat = (t) => SAAT_BICIM.format(t).replace(':', '.');
+const gunAnahtari = (t) => GUN_ANAHTAR.format(t);
+const sayi = (n) => Math.round(n).toLocaleString('tr-TR');
+function olayZamani(t) {
+  const bugun = gunAnahtari(Date.now()), dun = gunAnahtari(Date.now() - 86400e3), g = gunAnahtari(t);
+  if (g === bugun) return saat(t);
+  if (g === dun) return `dün ${saat(t)}`;
+  return GUN_BICIM.format(t);
+}
+function sureMetni(ms) {
+  const dk = Math.floor(ms / 60000), s = Math.floor(dk / 60), g = Math.floor(s / 24);
+  if (g >= 1) return `${g} gün${s % 24 ? ` ${s % 24} saat` : ''}`;
+  if (s >= 1) return `${s} saat${dk % 60 ? ` ${dk % 60} dakika` : ''}`;
+  return `${Math.max(1, dk)} dakika`;
+}
+/** "2 dakikadır", "4 saattir", "3 gündür": son kelimeye göre doğru ek. */
+function sureEkli(ms) { const m = sureMetni(ms); return m + (m.endsWith('dakika') ? 'dır' : m.endsWith('saat') ? 'tir' : 'dür'); }
+const yuzde = (k, t) => (t ? Math.round((k / t) * 1000) / 10 : null);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function saatYaz() { const d = Date.now(); $('saat').textContent = saat(d); $('tarih').textContent = TARIH_BICIM.format(d); geceKontrol(); }
+setInterval(saatYaz, 1000); saatYaz();
+
+/* ── gece modu: 22.00-07.00 ekran kararır; sorun varsa kararmaz ── */
+function geceKontrol() {
+  const s = Number(SAAT_BICIM.format(Date.now()).slice(0, 2));
+  ekran.classList.toggle('gece', (s >= 22 || s < 7) && !ekran.classList.contains('sorunlu'));
+}
+
+/* ── yumuşak sayı geçişi ── */
+function say(el, hedef, sure = 1200) {
+  if (hedef == null || !Number.isFinite(hedef)) { el.textContent = '–'; el.dataset.v = ''; return; }
+  const b0 = el.dataset.v === '' || el.dataset.v === undefined ? hedef : Number(el.dataset.v), t0 = performance.now();
+  el.dataset.v = hedef;
+  (function adim(t) { const p = Math.min(1, (t - t0) / sure), e = 1 - Math.pow(1 - p, 4); el.textContent = sayi(b0 + (hedef - b0) * e); if (p < 1) requestAnimationFrame(adim); })(t0);
+}
+
+/* ── veri ── */
+let veri = null, sonBasari = 0, saatFarki = 0, istekte = false;
+function basliklar() {
+  const h = { Accept: 'application/json' };
+  try { const t = sessionStorage.getItem('biaToken'); if (t) h.Authorization = `Bearer ${t}`; } catch { /* yok */ }
+  return h;
+}
+async function yukle() {
+  if (istekte) return; istekte = true;
+  try {
+    const r = await fetch(API, { headers: basliklar(), cache: 'no-store', credentials: 'same-origin' });
+    if (r.status === 401) { girisGoster(); return; }
+    const govde = await r.json().catch(() => null);
+    if (!govde) throw new Error('yanıt okunamadı');
+    girisGizle();
+    if (govde.sunucuSaati) saatFarki = Date.now() - govde.sunucuSaati;
+    sonBasari = Date.now();
+    veri = govde;
+    ciz();
+  } catch {
+    if (veri && Date.now() - sonBasari > ESKIME) baglantiKoptu();
+    else if (!veri) { $('hukum').textContent = 'Bağlanılamıyor'; $('hukumAlt').textContent = 'Sunucuya ulaşılamadı. Yeniden deneniyor.'; }
+  } finally { istekte = false; }
+}
+setInterval(yukle, YENILEME);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { yukle(); uyanikTut(); } });
+
+function baglantiKoptu() {
+  const dk = Math.max(1, Math.round((Date.now() - sonBasari) / 60000));
+  ekran.classList.remove('sorunlu'); ekran.classList.add('baglanti');
+  $('hukum').textContent = 'Bağlantı koptu';
+  $('hukumAlt').textContent = `Panel ${dk} dakikadır sunucuya ulaşamıyor. Gösterilen bilgiler saat ${saat(sonBasari)} itibarıyla.`;
+  $('cip').classList.add('gizli');
+}
+
+/* ── ana çizim ── */
+function ciz() {
+  const d = veri.durum || {}, a = veri.anlik;
+  const seviye = d.seviye || 'veri-yok';
+  ekran.classList.toggle('sorunlu', seviye === 'sorun');
+  ekran.classList.toggle('baglanti', seviye === 'baglanti');
+  geceKontrol();
+  const hukum = $('hukum');
+  hukum.textContent = d.baslik || '';
+  hukum.classList.toggle('uzun', (d.baslik || '').length > 20);
+  $('hukumAlt').textContent = d.aciklama || '';
+  const dikkat = (d.maddeler || []).filter((m) => m.seviye === 'dikkat');
+  const cipGoster = seviye === 'dikkat' && dikkat.length;
+  $('cip').classList.toggle('gizli', !cipGoster);
+  if (cipGoster) $('cipMetin').textContent = dikkat.length === 1 ? `Dikkat: ${dikkat[0].konu.toLocaleLowerCase('tr-TR')}` : `${dikkat.length} konu dikkat istiyor`;
+  if (!a) { $('tazelik').textContent = ''; return; }
+  $('tazelik').textContent = `${seviye === 'baglanti' ? 'Son veri' : 'Canlı · son güncelleme'} ${saat(a.uretildi)}`;
+  sitelerCiz(a, d);
+  sayilarCiz(a);
+  dersCiz(a);
+  sunucuCiz(a);
+  donenCiz(a, d);
+  ziyaretleriKuyrugaAl(a);
+  if (acikAyrinti) ayrintiYenile();
+}
+
+function siteHali(s, simdi = Date.now() - saatFarki) {
+  if (s.kapaliSinds && simdi - s.kapaliSinds >= 60000) return { sinif: 'sorun', metin: 'açılmıyor', deger: sureMetni(simdi - s.kapaliSinds).replace(' dakika', ' dk') };
+  if (s.dis?.bakim) return { sinif: 'dikkat', metin: 'bakımda', deger: '' };
+  const hata = s.son15?.hata || 0;
+  const ms = s.dis?.ms ?? s.yerel?.ms;
+  if (hata > 10) return { sinif: 'sorun', metin: 'hata veriyor', deger: `${hata} hata` };
+  if (hata > 0) return { sinif: 'dikkat', metin: 'ara sıra hata', deger: ms != null ? `${ms} ms` : '' };
+  return { sinif: '', metin: 'açık', deger: ms != null ? `${ms} ms` : '' };
+}
+function sitelerCiz(a) {
+  $('siteListesi').innerHTML = (a.siteler || []).map((s) => {
+    const h = siteHali(s);
+    return `<div class="site dokunur ${h.sinif}" data-ayrinti="site" data-ad="${esc(s.ad)}"><span class="nokta"></span>${esc(s.baslik)}<span class="sag"><span>${h.metin}</span><b>${esc(h.deger)}</b></span></div>`;
+  }).join('');
+}
+function sayilarCiz(a) { say($('anlik'), a.ziyaret?.anlik ?? null); say($('bugun'), a.ziyaret?.bugun ?? null); }
+
+function dersCiz(a) {
+  const lk = a.livekit || {};
+  const canli = lk.projeler?.canli, test = lk.projeler?.test;
+  const odalar = canli?.odalar || [];
+  const kisi = odalar.reduce((t, o) => t + (o.kisi || 0), 0);
+  say($('dersSay'), canli?.ok === false ? null : odalar.length);
+  const testOda = (test?.odalar || []).length;
+  $('dersAlt').textContent = canli?.ok === false ? 'bilgi alınamadı' : odalar.length ? `ders · ${kisi} kişi${testOda ? ` · +${testOda} test` : ''}` : `şu an ders yok${testOda ? ` · ${testOda} test odası` : ''}`;
+  if (lk.sinir) {
+    const oran = Math.min(1, (lk.dakika || 0) / lk.sinir), tahmin = lk.tahmin ? Math.min(1, lk.tahmin / lk.sinir) : oran;
+    $('kotaMetin').textContent = `${sayi(lk.dakika || 0)} / ${sayi(lk.sinir)} dk`;
+    const dolu = $('kotaDolu');
+    dolu.style.width = `${oran * 100}%`;
+    dolu.className = `dolu${oran >= 1 ? ' sorun' : tahmin >= 0.8 ? ' dikkat' : ''}`;
+    $('kotaTahmin').style.left = `${oran * 100}%`; $('kotaTahmin').style.width = `${Math.max(0, tahmin - oran) * 100}%`;
+  }
+}
+
+function sunucuCiz(a) {
+  const s = a.sunucu || {};
+  const islemci = s.islemci, bellek = s.bellek ? yuzde(s.bellek.kullanilan, s.bellek.toplam) : null, disk = s.disk ? yuzde(s.disk.kullanilan, s.disk.toplam) : null;
+  const yogun = (islemci ?? 0) >= 80 || (bellek ?? 0) >= 85 || (disk ?? 0) >= 80;
+  $('sunucuBaslik').textContent = `Sunucu · ${yogun ? 'yoğun' : 'rahat'}`;
+  const olc = (id, v, sinir) => { $(`v${id}`).textContent = v == null ? '–' : `%${Math.round(v)}`; const c = $(`c${id}`); c.style.width = `${Math.min(100, v ?? 0)}%`; c.className = `dolu${(v ?? 0) >= sinir ? ' dikkat' : ''}`; };
+  olc('Islemci', islemci, 80); olc('Bellek', bellek, 85); olc('Disk', disk, 80);
+  const y = a.yedek;
+  const yedekMetni = y?.zaman ? (y.sonuc === 'success' ? `son yedek <b>${olayZamani(y.zaman)}</b>, sağlam` : '<b style="color:#ff8278">son yedek alınamadı</b>') : 'yedek bilgisi yok';
+  $('sunucuNot').innerHTML = `${s.acikSaniye ? `<b>${sureEkli(s.acikSaniye * 1000)}</b> açık · ` : ''}${yedekMetni}`;
+}
+
+/* ── dönen kart ── */
+function yaklasanlar(a, d) {
+  const simdi = Date.now() - saatFarki, satir = [];
+  for (const m of (d.maddeler || []).filter((x) => x.seviye === 'dikkat' && !String(x.kaynak).startsWith('site:'))) satir.push({ sinif: 'dikkat', metin: m.konu, ek: '' });
+  if (a.alanAdi?.bitis && !satir.some((x) => /Alan adı/.test(x.metin))) satir.push({ sinif: '', metin: `Alan adı · ${Math.floor((a.alanAdi.bitis - simdi) / 86400e3)} gün`, ek: GUN_BICIM.format(a.alanAdi.bitis) });
+  const lk = a.livekit;
+  if (lk?.sinir && lk.tahmin && !satir.some((x) => /LiveKit/.test(x.metin))) satir.push({ sinif: '', metin: `LiveKit · ay sonu %${Math.round((lk.tahmin / lk.sinir) * 100)}`, ek: 'yeterli' });
+  const bugun = gunAnahtari(simdi);
+  for (const h of (a.hatirlatmalar || []).filter((x) => x.tarih >= bugun).sort((x, y) => x.tarih.localeCompare(y.tarih))) {
+    satir.push({ sinif: '', metin: GUN_BICIM.format(Date.parse(`${h.tarih}T12:00:00+03:00`)), ek: h.metin });
+  }
+  return satir;
+}
+const OLAY_SINIF = { sorun: 'sorun', yayin: 'yayin', duzeldi: '', yedek: '', ders: '', bilgi: '' };
+function olaylar24(a) { const simdi = Date.now() - saatFarki; return (a.olaylar || []).filter((o) => o.t >= simdi - 86400e3); }
+function maddeHtml(m) { return `<div class="madde"><i class="${m.sinif}"></i><span class="metin" style="color:var(--g4);font-size:inherit">${esc(m.metin)}</span>${m.ek ? `<span>${esc(m.ek)}</span>` : ''}</div>`; }
+function olayHtml(o) { return `<div class="madde"><time>${olayZamani(o.t)}</time><i class="${OLAY_SINIF[o.tur] ?? ''}"></i><span class="metin" style="color:var(--g4);font-size:inherit">${esc(o.metin)}</span>${o.ek ? `<span>${esc(o.ek)}</span>` : ''}</div>`; }
+function donenCiz(a, d) {
+  const y = yaklasanlar(a, d).slice(0, 3);
+  $('yaklasanlar').innerHTML = y.length ? y.map(maddeHtml).join('') : '<div class="bos">Önümüzdeki günlerde dikkat isteyen bir konu yok.</div>';
+  const o = olaylar24(a).slice(0, 3);
+  $('sonOlaylar').innerHTML = o.length ? o.map(olayHtml).join('') : '<div class="bos">Son 24 saatte kayda değer bir olay olmadı.</div>';
+}
+const yapraklar = [...document.querySelectorAll('.yaprak')], secici = [...document.querySelectorAll('.secici i b')];
+let ySira = 0, yBas = performance.now();
+function yaprakGoster(i) { ySira = i; yapraklar.forEach((y, j) => y.classList.toggle('etkin', j === i)); $('donenAd').textContent = yapraklar[i].dataset.ad; yBas = performance.now(); }
+
+/* ── noktalı, eğik harita ── */
+const HW = 800, HH = 476; const hc = $('haritaTuval'); hc.width = HW * dpr; hc.height = HH * dpr; const hx = hc.getContext('2d'); hx.scale(dpr, dpr);
+let PW = 700, PH = 600; const EGIM = 55 * Math.PI / 180, UZAK = 1250, MX = 396, MY = 262;
+function P(x, y, z = 0) { const X = x - PW / 2, Y = PH / 2 - y; const yk = Y * Math.cos(EGIM) + z * Math.sin(EGIM), dr = Y * Math.sin(EGIM) - z * Math.cos(EGIM); const f = UZAK / (UZAK + dr); return [MX + X * f, MY - yk * f, f]; }
+let harita = null, zemin = null; const izler = [], varis = [], kuyruk = [], gorulen = new Set();
+const SUNUCU = [6.78, 51.23];
+function merkator([boylam, enlem]) { const r = Math.PI / 180; return [harita.olcek * boylam * r + harita.kaydir[0], -harita.olcek * Math.log(Math.tan(Math.PI / 4 + (enlem * r) / 2)) + harita.kaydir[1]]; }
+fetch('/yonetim/durum-harita.json').then((r) => r.json()).then((h) => {
+  harita = h; [PW, PH] = h.yuzey;
+  zemin = document.createElement('canvas'); zemin.width = HW * dpr; zemin.height = HH * dpr; const z = zemin.getContext('2d'); z.scale(dpr, dpr);
+  h.satirlar.forEach((satir, i) => {
+    const y = h.bas + i * h.adim;
+    for (let j = 0; j < satir.length; j++) {
+      const k = satir[j]; if (k === '0') continue;
+      const x = h.bas + j * h.adim;
+      const [sx, sy, f] = P(x, y);
+      const kenar = Math.min(1, y / (PH * 0.32)) * Math.min(1, x / (PW * 0.1));
+      const al = Math.max(0, Math.min(1, 1.35 - Math.pow(Math.hypot((x - PW * .56) / (PW * .56), (y - PH * .56) / (PH * .6)), 2))) * kenar;
+      if (k === '2') { z.fillStyle = 'rgba(217,217,217,.95)'; z.shadowColor = 'rgba(255,255,255,.55)'; z.shadowBlur = 5; }
+      else { if (al < .05) continue; z.fillStyle = `rgba(107,107,107,${.18 + .55 * al})`; z.shadowBlur = 0; }
+      z.beginPath(); z.arc(sx, sy, (k === '2' ? 1.8 : 1.45) * f, 0, Math.PI * 2); z.fill();
+    }
+  });
+}).catch(() => { /* harita olmadan da panel çalışır */ });
+
+function ziyaretleriKuyrugaAl(a) {
+  const simdi = Date.now();
+  for (const [t, enlem, boylam] of a.ziyaret?.olaylar || []) {
+    const anahtar = `${t}|${enlem}|${boylam}`;
+    if (gorulen.has(anahtar)) continue;
+    gorulen.add(anahtar);
+    const zaman = t + saatFarki + ZIYARET_GECIKME;
+    if (zaman < simdi - 4000) continue;
+    kuyruk.push({ zaman: Math.max(zaman, simdi + Math.random() * 1500), enlem, boylam });
+  }
+  if (gorulen.size > 2000) gorulen.clear();
+}
+function kuyruguIsle(t) {
+  if (!harita) return;
+  const simdi = Date.now();
+  for (let i = kuyruk.length - 1; i >= 0; i--) {
+    if (kuyruk[i].zaman > simdi) continue;
+    const z = kuyruk.splice(i, 1)[0];
+    if (izler.length < 40) izler.push({ a: merkator([z.boylam, z.enlem]), b: merkator(SUNUCU), t0: t, sure: 2100 + Math.random() * 800 });
+  }
+}
+function elips(x, y, r, renk, k) { hx.strokeStyle = renk; hx.lineWidth = k; hx.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; const [sx, sy] = P(x + r * Math.cos(a), y + r * Math.sin(a)); i ? hx.lineTo(sx, sy) : hx.moveTo(sx, sy); } hx.stroke(); }
+function haritaCiz(t) {
+  hx.clearRect(0, 0, HW, HH); if (zemin) hx.drawImage(zemin, 0, 0, HW, HH); if (!harita) return;
+  const sakin = ekran.classList.contains('sorunlu') || ekran.classList.contains('baglanti'), guc = sakin ? .45 : 1;
+  const b = merkator(SUNUCU); hx.globalCompositeOperation = 'lighter';
+  for (let i = izler.length - 1; i >= 0; i--) {
+    const z = izler[i], p = (t - z.t0) / z.sure; if (p > 2) { izler.splice(i, 1); continue; } if (p >= 1 && !z.v) { z.v = 1; varis.push(t); }
+    const e = p < 1 ? 1 - Math.pow(1 - p, 2.2) : 1;
+    const H = Math.hypot(z.b[0] - z.a[0], z.b[1] - z.a[1]) * .42, n = (u) => P(z.a[0] + (z.b[0] - z.a[0]) * u, z.a[1] + (z.b[1] - z.a[1]) * u, H * Math.sin(Math.PI * u));
+    const bs = Math.min(1, e), ku = Math.max(0, Math.min(1, e - .45)), so = (p > 1 ? Math.max(0, 1 - (p - 1)) : 1) * guc; hx.lineCap = 'round';
+    for (let k = 0; k < 30; k++) {
+      const [x1, y1] = n(ku + (bs - ku) * k / 30), [x2, y2] = n(ku + (bs - ku) * (k + 1) / 30), al = Math.pow(k / 30, 1.6);
+      hx.strokeStyle = `rgba(255,255,255,${al * .18 * so})`; hx.lineWidth = 6; hx.beginPath(); hx.moveTo(x1, y1); hx.lineTo(x2, y2); hx.stroke();
+      hx.strokeStyle = `rgba(255,255,255,${al * .85 * so})`; hx.lineWidth = 1.3; hx.beginPath(); hx.moveTo(x1, y1); hx.lineTo(x2, y2); hx.stroke();
+    }
+    if (p < 1) { const [qx, qy] = n(bs); const g = hx.createRadialGradient(qx, qy, 0, qx, qy, 12); g.addColorStop(0, `rgba(255,255,255,${so})`); g.addColorStop(.3, `rgba(255,255,255,${.35 * so})`); g.addColorStop(1, 'rgba(255,255,255,0)'); hx.fillStyle = g; hx.beginPath(); hx.arc(qx, qy, 12, 0, Math.PI * 2); hx.fill(); }
+    const h = Math.min(1, p / 1.2); elips(z.a[0], z.a[1], 3 + h * 26, `rgba(255,255,255,${(1 - h) * .5 * guc})`, 1);
+  }
+  const [bx, by] = P(b[0], b[1]), [tx, ty] = P(b[0], b[1], 105);
+  const gs = hx.createLinearGradient(bx, by, tx, ty); gs.addColorStop(0, `rgba(255,255,255,${.55 * guc})`); gs.addColorStop(1, 'rgba(255,255,255,0)'); hx.strokeStyle = gs; hx.lineWidth = 8; hx.beginPath(); hx.moveTo(bx, by); hx.lineTo(tx, ty); hx.stroke();
+  hx.strokeStyle = `rgba(255,255,255,${.9 * guc})`; hx.lineWidth = 1.2; hx.beginPath(); hx.moveTo(bx, by); hx.lineTo((bx * 2 + tx) / 3, (by * 2 + ty) / 3); hx.stroke();
+  for (let k = 0; k < 2; k++) { const n = ((t / 3600) + k / 2) % 1, e = 1 - Math.pow(1 - n, 2); elips(b[0], b[1], 6 + e * 60, `rgba(255,255,255,${(1 - n) * .35 * guc})`, 1); }
+  for (let i = varis.length - 1; i >= 0; i--) { const n = (t - varis[i]) / 900; if (n > 1) { varis.splice(i, 1); continue; } const e = 1 - Math.pow(1 - n, 3); elips(b[0], b[1], 4 + e * 22, `rgba(255,255,255,${(1 - n) * .8 * guc})`, 1.4); }
+  const g = hx.createRadialGradient(bx, by, 0, bx, by, 24); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.25, `rgba(255,255,255,${.4 * guc})`); g.addColorStop(1, 'rgba(255,255,255,0)'); hx.fillStyle = g; hx.beginPath(); hx.arc(bx, by, 24, 0, Math.PI * 2); hx.fill();
+  hx.globalCompositeOperation = 'source-over';
+  hx.fillStyle = '#fff'; hx.font = '500 15px Geist, sans-serif'; hx.fillText('Sunucu', tx + 12, ty + 20); hx.fillStyle = '#6B6B6B'; hx.font = '400 13px Geist, sans-serif'; hx.fillText('Düsseldorf', tx + 12, ty + 37);
+}
+
+/* ── dokununca açılan ayrıntı ── */
+const ortu = $('ortu'), ayrinti = $('ayrinti'), ayrintiIc = $('ayrintiIc');
+let kapatZamani = null, acikAyrinti = null, grafikCiz = null, grafikT0 = 0;
+document.addEventListener('click', (e) => {
+  const hedef = e.target.closest('[data-ayrinti]');
+  if (!hedef || !veri?.anlik || e.target.closest('.ayrinti')) return;
+  acikAyrinti = { tur: hedef.dataset.ayrinti, ad: hedef.dataset.ad };
+  ayrintiYenile(true);
+  ortu.classList.add('acik'); ayrinti.classList.add('acik');
+  clearTimeout(kapatZamani); kapatZamani = setTimeout(kapat, 30000);
+});
+function kapat() { ortu.classList.remove('acik'); ayrinti.classList.remove('acik'); acikAyrinti = null; grafikCiz = null; clearTimeout(kapatZamani); }
+ortu.addEventListener('click', kapat); $('kapat').addEventListener('click', kapat);
+
+function eksen() {
+  const simdi = Date.now();
+  return `<div class="eksen">${[24, 18, 12, 6, 0].map((s) => `<span>${s ? saat(simdi - s * 3600e3) : 'şimdi'}</span>`).join('')}</div>`;
+}
+function ayrintiYenile(ilk = false) {
+  const a = veri.anlik, d = veri.durum || {}, { tur, ad } = acikAyrinti;
+  grafikCiz = null;
+  const simdi = Date.now() - saatFarki;
+  let html = '';
+  if (tur === 'site') {
+    const s = (a.siteler || []).find((x) => x.ad === ad); if (!s) return;
+    const h = siteHali(s);
+    const kesikler = (s.kesintiler || []).map(([b, son]) => {
+      const sol = Math.max(0, (b - (simdi - 86400e3)) / 86400e3), sag = Math.min(1, ((son ?? simdi) - (simdi - 86400e3)) / 86400e3);
+      return `<i class="kesik" style="left:${sol * 100}%;width:${Math.max(0, sag - sol) * 100}%"></i>`;
+    }).join('');
+    const yayin = (a.yayinlar || []).find((y) => y.uygulama === s.ad);
+    const yayinMetni = yayin ? `Son güncelleme ${olayZamani(yayin.zaman)}${yayin.sonuc === 'basarili' ? ', sorunsuz' : yayin.sonuc === 'suruyor' ? ', sürüyor' : ', başarısız oldu'}.` : '';
+    const ozet = h.sinif === 'sorun' ? (h.metin === 'açılmıyor' ? `Şu an açılmıyor; ${sureEkli(simdi - s.kapaliSinds)} yanıt yok.` : `Son 15 dakikada ${s.son15?.hata} istek hatayla döndü.`)
+      : (s.kesintiler || []).length ? `Son 24 saatte ${(s.kesintiler || []).length} kez kısa süre kapandı.` : 'Son 24 saatte kesintisiz açık.';
+    html = `<div class="etiket">Site · son 24 saat</div><h2>${esc(s.baslik)}</h2><div class="ozet">${ozet} ${yayinMetni}</div>
+      <div class="etiket" style="margin-top:30px">Açık kalma · kırmızı yerler kapalı kaldığı zamanlar</div><div class="serit"><div class="ic"></div>${kesikler}</div>${eksen()}
+      <div class="sayilar"><div><span class="etiket">Açık kalma</span><b>%${String(s.acikOran24 ?? 100).replace('.', ',')}</b></div><div><span class="etiket">Ortalama yanıt</span><b>${s.son24?.ortMs != null ? `${s.son24.ortMs} ms` : '–'}</b></div><div><span class="etiket">Hatalı istek</span><b>${sayi(s.son24?.hata || 0)}</b><span class="etiket">${sayi(s.son24?.istek || 0)} istekten</span></div></div>
+      <div class="ozet" style="margin-top:24px">Yanıt süresi sunucunun siteyi dışarıdan açma süresidir. Bakım sayfası hata sayılmaz.</div>`;
+  } else if (tur === 'sunucu') {
+    const s = a.sunucu || {}, g = a.guvenlik || {};
+    const GB = 1024 ** 3; // barındırma firmasının yazdığı birim (8 GB bellek, 96 GB disk)
+    const bellek = s.bellek ? `${(s.bellek.kullanilan / GB).toFixed(1).replace('.', ',')} / ${Math.round(s.bellek.toplam / GB)} GB` : '–';
+    const disk = s.disk ? `${Math.round(s.disk.kullanilan / GB)} / ${Math.round(s.disk.toplam / GB)} GB` : '–';
+    const egilim = s.diskEgilimi != null ? (s.diskEgilimi * 30 < GB ? 'Disk ayda 1 GB\'tan az doluyor; bu hızla yıllarca yeter.' : `Disk ayda yaklaşık ${Math.round(s.diskEgilimi * 30 / GB)} GB doluyor; bu hızla ${Math.max(1, Math.floor((s.disk.toplam - s.disk.kullanilan) / (s.diskEgilimi * 365)))} yıldan fazla yeter.`) : 'Diskin dolma hızı bir haftalık veri toplanınca görünecek.';
+    const guncel = g.yenidenBaslatma ? 'Güncelleme sonrası yeniden başlatma bekleniyor (gece 04.30\'da kendiliğinden yapılır).' : g.guncelleme ? `${g.guncelleme} güncelleme bekliyor; güvenlik güncellemeleri kendiliğinden kurulur.` : 'Bekleyen güncelleme yok.';
+    const hatalar = a.gunluk ? (a.gunluk.toplam24 ? `Sistem günlüğünde son 24 saatte ${a.gunluk.toplam24} hata kaydı var.` : 'Sistem günlüğünde son 24 saatte hata kaydı yok.') : '';
+    html = `<div class="etiket">Sunucu</div><h2>Sunucu ${$('sunucuBaslik').textContent.split('· ')[1] || ''}</h2><div class="ozet">${guncel} ${hatalar}</div>
+      <div class="sayilar"><div><span class="etiket">İşlemci</span><b>${s.islemci != null ? `%${Math.round(s.islemci)}` : '–'}</b><span class="etiket">${s.cekirdek || ''} çekirdek</span></div><div><span class="etiket">Bellek</span><b>${bellek}</b></div><div><span class="etiket">Disk</span><b>${disk}</b></div></div>
+      <div class="etiket" style="margin-top:30px">Son 24 saatin işlemci yükü · kesikli çizgi %80 sınırı</div><canvas id="ayrintiTuval"></canvas>${eksen()}
+      <div class="ozet" style="margin-top:22px">${egilim} Kesintisiz çalışma: <b>${s.acikSaniye ? sureMetni(s.acikSaniye * 1000) : '–'}</b>.</div>`;
+    grafikCiz = (p) => yukGrafik($('ayrintiTuval'), s.gecmis || [], p);
+  } else if (tur === 'ders') {
+    const lk = a.livekit || {}, odalar = [...(lk.projeler?.canli?.odalar || []).map((o) => ({ ...o, test: false })), ...(lk.projeler?.test?.odalar || []).map((o) => ({ ...o, test: true }))];
+    const kisi = odalar.filter((o) => !o.test).reduce((t, o) => t + o.kisi, 0);
+    const kutular = odalar.slice(0, 3).map((o, i) => `<div><span class="etiket">${o.test ? 'Test odası' : `Ders ${i + 1}`}</span><b>${o.kisi} kişi</b><span class="etiket">${o.baslangic ? sureEkli(simdi - o.baslangic) : ''}</span></div>`).join('');
+    const baslangicNotu = lk.olcumBaslangic && !lk.tamAy ? ` Sayım ${GUN_BICIM.format(lk.olcumBaslangic)} tarihinde başladı; bu ay eksik sayılıyor, gelecek ay tam sayılacak.` : '';
+    html = `<div class="etiket">Akademi · canlı</div><h2>${odalar.filter((o) => !o.test).length ? `${odalar.filter((o) => !o.test).length} canlı ders, ${kisi} kişi` : 'Şu an canlı ders yok'}</h2>
+      <div class="ozet">Canlı ve test projeleri aynı aylık ${sayi(lk.sinir || 5000)} dakikayı paylaşır. Dakikalar dolarsa ay sonuna kadar yeni ders açılamaz. <b>${lk.sifirlanma ? GUN_BICIM.format(lk.sifirlanma) : ''}</b> tarihinde sıfırlanır.</div>
+      ${kutular ? `<div class="sayilar">${kutular}</div>` : ''}
+      <div class="sayilar"><div><span class="etiket">Bu ay</span><b>${sayi(lk.dakika || 0)} dk</b></div><div><span class="etiket">Ay sonu tahmini</span><b>${lk.tahmin ? `${sayi(lk.tahmin)} dk` : '–'}</b></div><div><span class="etiket">Sınır</span><b>${sayi(lk.sinir || 5000)} dk</b></div></div>
+      <div class="etiket" style="margin-top:30px">Bu ayın gidişi · kesikli çizgi tahmin, üst çizgi sınır</div><canvas id="ayrintiTuval"></canvas>
+      <div class="ozet" style="margin-top:18px">Dakikaları sunucu kendisi sayar (LiveKit bu bilgiyi vermiyor); faturayla birkaç dakika fark edebilir.${baslangicNotu}</div>`;
+    grafikCiz = (p) => kotaGrafik($('ayrintiTuval'), lk, p);
+  } else {
+    const maddeler = (d.maddeler || []).map((m) => maddeHtml({ sinif: m.seviye, metin: m.konu, ek: m.metin })).join('');
+    const o = olaylar24(a);
+    const y = yaklasanlar(a, d).filter((m) => m.sinif !== 'dikkat');
+    html = `<div class="etiket">Durum</div><h2>${esc(d.baslik || '')}</h2><div class="ozet">${esc(d.aciklama || '')}</div>
+      ${maddeler ? `<div class="etiket" style="margin-top:26px">İlgilenilmesi gerekenler</div><div style="margin-top:6px">${maddeler}</div>` : ''}
+      <div class="etiket" style="margin-top:26px">Son 24 saat</div><div style="margin-top:6px">${o.length ? o.map(olayHtml).join('') : '<div class="bos" style="margin-top:10px">Kayda değer bir olay olmadı.</div>'}</div>
+      ${y.length ? `<div class="etiket" style="margin-top:26px">Yaklaşanlar</div><div style="margin-top:6px">${y.map(maddeHtml).join('')}</div>` : ''}
+      <button class="metin-dugme" id="cikis" type="button">Bu cihazda paneli kapat</button>`;
+  }
+  ayrintiIc.innerHTML = html;
+  $('cikis')?.addEventListener('click', cikis);
+  if (grafikCiz && ilk) grafikT0 = performance.now(); else if (grafikCiz) grafikCiz(1);
+}
+
+function tuvalHazirla(c, w, h) { c.width = w * dpr; c.height = h * dpr; c.style.width = `${w}px`; c.style.height = `${h}px`; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return x; }
+function yol(noktalar) { const p = new Path2D(); noktalar.forEach(([a, b], i) => { if (!i) p.moveTo(a, b); else { const [pa, pb] = noktalar[i - 1], m = (pa + a) / 2; p.bezierCurveTo(m, pb, m, b, a, b); } }); return p; }
+function alan(x, p, son, taban) { const ar = new Path2D(p); ar.lineTo(son, taban); ar.lineTo(0, taban); ar.closePath(); const g = x.createLinearGradient(0, 0, 0, taban); g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fill(ar); x.save(); x.shadowColor = 'rgba(255,255,255,.5)'; x.shadowBlur = 8; x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 1.6; x.stroke(p); x.restore(); }
+function yukGrafik(c, gecmis, p) {
+  if (!c) return; const W = 724, H = 200, x = tuvalHazirla(c, W, H), simdi = Date.now() - saatFarki;
+  const sy = (v) => H - 8 - (v / 100) * (H - 16), sx = (t) => ((t - (simdi - 86400e3)) / 86400e3) * W;
+  x.setLineDash([2, 6]); x.strokeStyle = 'rgba(255,255,255,.3)'; x.beginPath(); x.moveTo(0, sy(80)); x.lineTo(W, sy(80)); x.stroke(); x.setLineDash([]);
+  const n = gecmis.filter((g) => g[1] != null && g[0] >= simdi - 86400e3).map((g) => [sx(g[0]), sy(g[1]), g]);
+  if (n.length < 2) { x.fillStyle = '#6B6B6B'; x.font = '400 14px Geist'; x.fillText('Grafik için veri toplanıyor; ilk noktalar 10 dakika içinde görünür.', 0, H / 2); return; }
+  const son = Math.max(2, Math.ceil(n.length * p));
+  alan(x, yol(n.slice(0, son)), n[son - 1][0], H);
+  if (p >= 1) {
+    let mi = 0; n.forEach((v, i) => { if (v[2][1] > n[mi][2][1]) mi = i; });
+    const [px, py, g] = n[mi]; x.fillStyle = '#fff'; x.beginPath(); x.arc(px, py, 3.5, 0, Math.PI * 2); x.fill();
+    x.textAlign = px > W - 200 ? 'right' : 'left'; const dx = px > W - 200 ? -10 : 10;
+    x.font = '500 14px Geist'; x.fillText(`En yoğun an ${saat(g[0])} · %${Math.round(g[1])}`, px + dx, Math.max(16, py - 12));
+  }
+}
+function kotaGrafik(c, lk, p) {
+  if (!c) return; const W = 724, H = 170, x = tuvalHazirla(c, W, H);
+  const gunler = lk.gunler || []; if (!lk.sinir) return;
+  const ayGun = new Date(Date.UTC(Number(lk.ay?.slice(0, 4)), Number(lk.ay?.slice(5, 7)), 0)).getUTCDate() || 30;
+  const tavan = Math.max(lk.sinir, lk.tahmin || 0) * 1.05;
+  const sy = (v) => H - 8 - (v / tavan) * (H - 16), sx = (g) => (g / ayGun) * W;
+  x.strokeStyle = 'rgba(255,255,255,.3)'; x.setLineDash([2, 6]); x.beginPath(); x.moveTo(0, sy(lk.sinir)); x.lineTo(W, sy(lk.sinir)); x.stroke(); x.setLineDash([]);
+  let top = 0; const n = [[0, sy(0)]];
+  for (const [gun, dk] of gunler) { top += dk; n.push([sx(Number(gun.slice(8, 10))), sy(top)]); }
+  if (n.length < 2) { x.fillStyle = '#6B6B6B'; x.font = '400 14px Geist'; x.fillText('Bu ay henüz ölçüm yok.', 0, H / 2); return; }
+  const son = Math.max(2, Math.ceil(n.length * p)); alan(x, yol(n.slice(0, son)), n[son - 1][0], H);
+  if (p >= 1 && lk.tahmin) { const sonN = n.at(-1); x.setLineDash([4, 5]); x.strokeStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(sonN[0], sonN[1]); x.lineTo(W, sy(lk.tahmin)); x.stroke(); x.setLineDash([]); x.fillStyle = '#D9D9D9'; x.font = '400 13px Geist'; x.textAlign = 'right'; x.fillText(`ay sonu ~${sayi(lk.tahmin)}`, W, sy(lk.tahmin) - 10); }
+}
+
+/* ── giriş ── */
+function girisGoster() { $('giris').classList.remove('gizli'); setTimeout(() => $('sifre').focus({ preventScroll: true }), 50); }
+function girisGizle() { $('giris').classList.add('gizli'); ekran.scrollTop = 0; ekran.scrollLeft = 0; }
+$('girisFormu').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const dugme = $('girisDugme'); dugme.disabled = true; $('girisHata').textContent = '';
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'giris', sifre: $('sifre').value }), credentials: 'same-origin' });
+    const g = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(g.error || 'Giriş yapılamadı.');
+    $('sifre').value = ''; girisGizle(); uyanikTut(); yukle();
+  } catch (h) { $('girisHata').textContent = h.message; }
+  dugme.disabled = false;
+});
+$('yoneticiGiris').addEventListener('click', () => { try { sessionStorage.setItem('biaDonus', '/yonetim/durum'); } catch { /* yok */ } location.href = '/yonetim/'; });
+async function cikis() {
+  await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cikis' }), credentials: 'same-origin' }).catch(() => {});
+  kapat(); veri = null; girisGoster();
+}
+
+/* ── ekranı açık tut (duvar tableti) ── */
+let kilit = null;
+async function uyanikTut() {
+  try { if ('wakeLock' in navigator && !kilit && !document.hidden) { kilit = await navigator.wakeLock.request('screen'); kilit.addEventListener('release', () => { kilit = null; }); } } catch { kilit = null; }
+}
+document.addEventListener('pointerdown', uyanikTut, { passive: true });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/yonetim' }).catch(() => {});
+
+/* ── döngü ── */
+function dongu(t) {
+  kuyruguIsle(t);
+  haritaCiz(t);
+  const kilitli = ekran.classList.contains('sorunlu');
+  if (!kilitli) { const p = (t - yBas) / 8000; secici.forEach((s, j) => { s.style.width = j < ySira ? '100%' : j === ySira ? `${Math.min(100, p * 100)}%` : '0'; }); if (p >= 1) yaprakGoster((ySira + 1) % yapraklar.length); }
+  else { if (ySira !== 1) yaprakGoster(1); secici.forEach((s, j) => { s.style.width = j === 1 ? '100%' : '0'; }); }
+  if (grafikCiz) { const p = Math.min(1, (t - grafikT0) / 1300); grafikCiz(1 - Math.pow(1 - p, 3)); if (p >= 1) { const f = grafikCiz; grafikCiz = null; f(1); grafikCiz = null; } }
+  requestAnimationFrame(dongu);
+}
+requestAnimationFrame(dongu);
+yukle(); uyanikTut();
+</script>
+</body>
+</html>

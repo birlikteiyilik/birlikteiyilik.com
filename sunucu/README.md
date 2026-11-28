@@ -8,7 +8,7 @@ Site, Vercel yerine VPS'te tek bir Node 22 süreci olarak çalışır. Önde Cad
 
 - **Statik dosyalar** depo kökünden sunulur. Kaynak, test ve gizli dosyalar, paket ve yapılandırma dosyaları, `api/`, `sunucu/`, `content/applications/`, `yon/remotion/` ve `*.md` engellidir (404). Liste: `sunucu/lib/statik.mjs`.
 - **vercel.json** açılışta okunur ve Vercel'in sırasıyla uygulanır: `cleanUrls`, `trailingSlash`, yönlendirmeler, başlık kuralları (`sunucu/lib/vercel.mjs`). www → apex kuralı atlanır, çünkü Caddy apex → www yapar. Kural uygulansaydı sonsuz döngü olurdu. Desteklenmeyen yeni bir kural eklenirse sunucu açılmaz ve testler hata verir.
-- **API**: `/api/bia-applications` (gövde sınırı 1 MB) ve `/api/bia-news` (8 MB, çünkü panelin 5 MB'lık görseli base64 olarak gelir). Başvuru verileri PostgreSQL'deki `bia_archives` tablosunda düz JSONB olarak tutulur. Haber ve içerik kayıtları GitHub'a yazılmaya devam eder.
+- **API**: `/api/bia-applications` (gövde sınırı 1 MB), `/api/bia-news` (8 MB, çünkü panelin 5 MB'lık görseli base64 olarak gelir), `/api/bia-rehber` (1 MB) ve `/api/durum` (takip paneli, 16 KB). Başvuru verileri PostgreSQL'deki `bia_archives` tablosunda düz JSONB olarak tutulur. Haber ve içerik kayıtları GitHub'a yazılmaya devam eder.
 - **Giriş sınırı**: yönetim, öğretmen ve kayıt rehberi girişlerinde IP başına 10 hatalı deneme / 10 dakika, sonra 429. İstemci IP'si Caddy'nin `X-Forwarded-For` başlığındaki ilk adrestir.
 - **Sağlık**: `GET /__saglik` → `200 {"ok":true,"uygulama":"site","surum":"<sha>"}`, veritabanına ulaşamazsa 503. Yalnızca porta doğrudan gelen isteğe açıktır, Caddy üzerinden 404 döner.
 - **Kapanış**: SIGTERM'de yeni bağlantı alınmaz, açık istekler biter, veritabanı havuzu kapanır (en geç 10 sn).
@@ -20,6 +20,15 @@ npm ci
 npm test                                   # bütün testler (PGlite ile, ağ ve veritabanı gerekmez)
 PORT=3001 APP_ENV=test DATABASE_URL=postgresql://... BIA_JWT_SECRET=... npm start
 ```
+
+## Takip paneli (kontrol merkezi)
+
+`/yonetim/durum` duvardaki tablette sürekli açık duran canlı durum ekranıdır. İki parçadan oluşur:
+
+- **Toplayıcı** (`sunucu/durum/`): sunucuda root olarak, kısıtlı bir systemd servisi (`birlikte-durum.service`) içinde sürekli çalışır. Sistem bilgisini (işlemci, bellek, disk), sitelerin sağlığını (yerel `/__saglik` ve dışarıdan HTTPS), Caddy erişim günlüğünden istek ve hata sayılarını, yayın günlüklerini, gece yedeğini, LiveKit'teki açık odaları, sertifikaları ve alan adının bitişini toplar. 10 saniyede bir `/var/lib/birlikte-durum/anlik.json` dosyasına yazar (root:site, 640). Dosyada gizli değer ve kişisel veri yoktur: IP adresi tutulmaz, ziyaretçiler günlük değişen tuzla özetlenip yalnız sayılır, haritaya yalnız yaklaşık şehir konumu gider. Uygulamayla birlikte yayınlanmaz; `sunucu-kurulum/04-durum.sh` ile kurulur ve güncellenir.
+- **Panel** (`api/durum.js`, `api/_durum-kurallar.js`, `yonetim/durum.html`): anlık görüntüyü okur, "her şey yolunda mı?" kararını verir (eşikler `api/_durum-kurallar.js` içinde `ESIK`), sayfaya verir. Sistem komutu çalıştırmaz. Giriş: panel şifresi (`BIA_DURUM_PASSWORD`, cihaza 90 günlük çerez) ya da yönetim oturumu.
+
+LiveKit'in ücretsiz planında kullanım bilgisi veren bir API yok. Toplayıcı açık odalara 30 saniyede bir bakıp katılımcı dakikalarını kendisi sayar; panelde "tahmini" yazar. Canlı ve test projeleri aynı aylık 5.000 dakikayı paylaşır. Ziyaretçi şehirleri DB-IP "IP to City Lite" veritabanından (CC BY 4.0) tahmin edilir; veritabanı ayda bir kendiliğinden güncellenir ve panelde kaynağı yazar.
 
 ## Yayın
 

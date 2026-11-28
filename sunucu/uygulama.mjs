@@ -1,4 +1,4 @@
-// Ana site uygulaması: statik dosyalar + vercel.json kuralları + üç API işlevi (başvurular, haberler, sistem rehberi) + sağlık kontrolü.
+// Ana site uygulaması: statik dosyalar + vercel.json kuralları + dört API işlevi (başvurular, haberler, sistem rehberi, takip paneli) + sağlık kontrolü.
 // Giriş noktası sunucu/server.mjs'tir; testler createSiteApp ile uygulamayı rastgele bir portta kurar.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import applicationsHandler from '../api/bia-applications.js';
 import newsHandler from '../api/bia-news.js';
 import rehberHandler from '../api/bia-rehber.js';
+import durumHandler from '../api/durum.js';
 import { closeStore, ensureArchiveSchema, pingStore } from '../api/_bia-store.js';
 import { compileVercelConfig, matchHeaders, matchRedirect, withQuery } from './lib/vercel.mjs';
 import { DEFAULT_CACHE_CONTROL, createStaticFiles, normalizePathname, sendFile } from './lib/statik.mjs';
@@ -21,10 +22,12 @@ export const API_ROUTES = {
   '/api/bia-applications': { handler: applicationsHandler, bodyLimit: 1 * MB },
   '/api/bia-news': { handler: newsHandler, bodyLimit: 8 * MB },
   // Sistem rehberi (yalnızca yönetici): rehber metni ≤ 400 KB, şifreli kasa ≤ 512 KB (base64 ~700 KB)
-  '/api/bia-rehber': { handler: rehberHandler, bodyLimit: 1 * MB }
+  '/api/bia-rehber': { handler: rehberHandler, bodyLimit: 1 * MB },
+  // Takip paneli (salt okunur): yalnızca giriş ve çıkış istekleri gövde taşır
+  '/api/durum': { handler: durumHandler, bodyLimit: 16 * 1024 }
 };
 // cleanUrls: Vercel işlevlerinde de uzantı kaldırılır (/api/bia-news.js → 308 /api/bia-news).
-const API_EXTENSION = /^\/api\/(bia-applications|bia-news|bia-rehber)\.js$/;
+const API_EXTENSION = /^\/api\/(bia-applications|bia-news|bia-rehber|durum)\.js$/;
 
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection', 'te', 'trailer', 'content-length']);
 const HEALTH_PATH = '/__saglik';

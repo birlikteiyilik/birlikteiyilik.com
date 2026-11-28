@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const EXCLUDED_ROOTS = new Set(['_src', 'tests', 'node_modules']);
-const EXCLUDED_PREFIXES = ['sunucu/test/', 'yon/remotion/', 'content/applications/'];
+// sunucu/durum/: takip paneli toplayıcısı sunucuya ayrı kurulur (sunucu-kurulum/04-durum.sh), uygulamayla gelmez.
+const EXCLUDED_PREFIXES = ['sunucu/test/', 'sunucu/durum/', 'yon/remotion/', 'content/applications/'];
 const EXCLUDED_FILES = new Set(['sunucu/ornek.env', 'sunucu/surum-hazirla.mjs']);
 
 /** Depo köküne göre göreli yol sürüm klasörüne girmemeli mi? */

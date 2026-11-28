@@ -14,6 +14,8 @@ Sunucuda değerler `/etc/birlikte/site.env` dosyasındadır (root:site, 640). Ö
 | `BIA_USERS` | hayır | Ek yönetim kullanıcıları, JSON dizisi: `[{"id":"...","name":"...","password":"...","role":"admin"}]`. Rolü `teacher` ya da `directory` olmayan her kullanıcı yöneticidir. |
 | `BIA_LISTE_PASSWORD` | hayır | Kayıt rehberi (`/liste`) şifresi, en az 12 karakter. Tanımlı değilse koddaki PBKDF2 doğrulayıcısı geçerlidir. |
 | `BIA_GITHUB_TOKEN` | evet | Haber ve içerik paneli: `content/*.json` ile `images/uploads/` dosyalarını `main` dalına yazar, herkese açık haberleri GitHub'dan okur. Depoda Contents yazma yetkisi gerekir. Bu yazmalar yeni bir yayın tetikler (1-3 dakika). |
+| `BIA_DURUM_PASSWORD` | takip paneli için | Kontrol merkezi (`/yonetim/durum`) şifresi, en az 12 karakter. Doğru girilen cihaza 90 gün geçerli bir çerez bırakılır. Şifre değiştirilince bütün cihazların çerezi geçersiz olur. Tanımlı değilse panel yalnızca yönetim oturumuyla açılır. |
+| `DURUM_ANLIK` | hayır | Toplayıcının anlık görüntüsü, varsayılanı `/var/lib/birlikte-durum/anlik.json`. Toplayıcı ayrı kurulur: `sunucu-kurulum/04-durum.sh`. |
 
 systemd ayrıca `NODE_ENV=production` verir. Kod bunu kullanmaz.
 

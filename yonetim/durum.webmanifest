@@ -1,0 +1,17 @@
+{
+  "id": "/yonetim/durum",
+  "name": "Birlikte İyilik Kontrol Merkezi",
+  "short_name": "Kontrol merkezi",
+  "description": "Sunucu, siteler, canlı dersler ve yedeklerin canlı durumu.",
+  "lang": "tr-TR",
+  "start_url": "/yonetim/durum",
+  "scope": "/yonetim/durum",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "theme_color": "#0B0B0B",
+  "background_color": "#0B0B0B",
+  "icons": [
+    { "src": "/images/favicon-square.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}
