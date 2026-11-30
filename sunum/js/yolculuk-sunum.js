@@ -1,5 +1,5 @@
 /* Birlikte İyilik Akademi · sunum · yolculuk katmanı
-   Müfredat slaydında (14) hazır kitaplara tıklayınca LMS'teki yolculuk haritası tam ekran açılır.
+   Müfredat slaydında (15) hazır kitaplara tıklayınca LMS'teki yolculuk haritası tam ekran açılır.
    Harita çizimi ve kaydırmayla çizilen yol assets/yolculuk/ altındaki LMS dosyalarından gelir
    (BiriJourney.render); bu dosya yalnız veriyi verir, katmanı açıp kapatır ve sunumun
    tekerlek / tuş / dokunma kumandasını katman açıkken susturur (js/sunum.js bakar: window.__yolculuk). */
@@ -20,7 +20,8 @@
   var BASE = script && script.src ? new URL('../', script.src) : new URL('./', location.href);
   function url(path) { return new URL(path, BASE).href; }
 
-  var SLIDE = 13;            // Müfredat: 14. slayt
+  // Müfredat slaydının sırası (#s14 kimlikli bölüm); slayt eklenip çıkarılsa da kendiliğinden bulunur.
+  var SLIDE = $$('.slide').indexOf(doc.getElementById('s14'));
   var LOGICAL = 1180;        // haritanın mantıksal genişliği: altı duraklı geniş yerleşim
   var state = { open: false, series: '', opener: null, viaKey: false, closing: 0 };
 
