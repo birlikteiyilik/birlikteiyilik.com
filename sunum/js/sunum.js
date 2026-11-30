@@ -219,7 +219,7 @@
         seg = s;
         pts.forEach(function (p, i) {
           p.classList.toggle('on', i === s);
-          if (i <= s && !rev[i]) { rev[i] = true; G.fromTo(p, { opacity: 0, y: 2 * R() }, { opacity: 1, y: 0, duration: .9, ease: 'expo.out', overwrite: true }); }
+          if (i <= s && !rev[i]) { rev[i] = true; G.fromTo(p, { opacity: 0, y: 2 * R() }, { opacity: i === s ? 1 : .5, y: 0, duration: .9, ease: 'expo.out', overwrite: true }); }
           else if (rev[i]) G.to(p, { opacity: i === s ? 1 : .5, duration: .5, overwrite: 'auto' });
         });
       }
@@ -357,8 +357,7 @@
         fold(tl, cards, .7, { stagger: .2, dur: 1.3 });
         tl.fromTo($$('.ac-list li', el), { opacity: 0, x: -1.2 * r }, { opacity: 1, x: 0, duration: .7, ease: 'power3.out', stagger: .08 }, 1.5)
           .fromTo($$('.ac-bar b', el), { scaleX: 0 }, { scaleX: 1, duration: 1.3, ease: 'expo.out', stagger: .15 }, 1.6)
-          .fromTo($$('.ac-chip', el), { scale: .6, opacity: 0 }, { scale: 1, opacity: 1, duration: .6, ease: 'back.out(2)', stagger: .08 }, 1.8)
-          .fromTo($('.ac-quote', el), { opacity: 0, y: 1 * r }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out' }, 2.3);
+          .fromTo($$('.ac-quote', el), { opacity: 0, y: 1 * r }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out', stagger: .25 }, 1.9);
       }
     };
   };
@@ -387,7 +386,54 @@
     };
   };
 
-  /* 11 · Bugün */
+  /* 11 · Yönetim panosu (LMS'te Yönetim > Genel bakış, "Bir bakışta akademi")
+     Sayaçlar sayarak artar, ders halkasının dilimleri sırayla çizilir, ilerleme halkaları dolar.
+     GSAP yoksa ya da hareket azaltılmışsa halkalar baştan dolu görünür. Bu slayt sonradan eklendi;
+     aşağıdaki defs[10..14] tanımları motorda bir sıra kayar (bkz. defs.splice). */
+  function defPano(el) {
+    var stats = $$('.pn-stat', el), cards = $$('.pn-card', el), segs = $$('.pn-seg', el), rings = $$('.pn-ring', el);
+    var C = 2 * Math.PI * 50, GAP = 1.4, total = 0, acc = 0;
+    segs.forEach(function (s) { total += +s.getAttribute('data-v') || 0; });
+    segs.forEach(function (s) {
+      var v = +s.getAttribute('data-v') || 0;
+      s._start = total ? acc / total * C : 0; s._len = total ? Math.max(0, v / total * C - GAP) : 0; acc += v;
+      s.setAttribute('stroke-dashoffset', (-s._start).toFixed(2));
+    });
+    function drawSegs(p) {
+      segs.forEach(function (s) { var d = Math.max(0, Math.min(s._len, p * C - s._start)); s.setAttribute('stroke-dasharray', d.toFixed(2) + ' ' + C.toFixed(2)); });
+    }
+    function setRing(r, f) {
+      var c = $('.pn-fill', r);
+      c.setAttribute('stroke-dasharray', (C * f).toFixed(2) + ' ' + C.toFixed(2));
+      c.style.opacity = f > .002 ? 1 : 0;
+    }
+    function full() { drawSegs(1); rings.forEach(function (r) { setRing(r, (+r.getAttribute('data-v') || 0) / 100); }); }
+    full();
+    return {
+      steps: 0,
+      enter: function (tl) {
+        var r = R();
+        drawSegs(0); rings.forEach(function (x) { setRing(x, 0); });
+        tl.fromTo($('.eyebrow', el), { opacity: 0, y: -1 * r }, { opacity: 1, y: 0, duration: 1 }, 0);
+        revealWords(tl, $('.h1', el), .1, { stagger: .06 });
+        fold(tl, stats, .4, { stagger: .12, dur: 1.1 });
+        stats.forEach(function (s, i) { count(tl, $('.cn', s), .7 + i * .12, 1.2); });
+        fold(tl, cards, .9, { stagger: .2, dur: 1.3 });
+        var o = { p: 0 };
+        tl.to(o, { p: 1, duration: 1.9, ease: 'power2.inOut', onUpdate: function () { drawSegs(o.p); } }, 1.5);
+        count(tl, $('.pn-center .cn', el), 1.5, 1.9);
+        tl.fromTo($$('.pn-legend li', el), { opacity: 0, x: -1.2 * r }, { opacity: 1, x: 0, duration: .7, ease: 'power3.out', stagger: .12 }, 1.8);
+        rings.forEach(function (x, i) {
+          var to = (+x.getAttribute('data-v') || 0) / 100, q = { f: 0 }, n = $('.cn', x), at = 1.9 + i * .2;
+          tl.to(q, { f: to, duration: 1.7, ease: 'expo.out', onUpdate: function () { setRing(x, q.f); } }, at);
+          if (n) count(tl, n, at, 1.7);
+        });
+        tl.fromTo($('.pn-up', el), { opacity: 0 }, { opacity: 1, duration: 1 }, 2.9);
+      }
+    };
+  }
+
+  /* 12 · Bugün (motorda defs[11]) */
   defs[10] = function (el) {
     var cards = $$('.big-card', el);
     return {
@@ -405,7 +451,7 @@
     };
   };
 
-  /* 12 · Kapalı pilot */
+  /* 13 · Kapalı pilot */
   defs[11] = function (el) {
     var A = $('.grpA', el), B = $('.grpB', el), cardsA = $$('.pc', el), tiles = $$('.tile', el), verdict = $('.verdict', el), hA = $('.h1', A), hB = $('.h2', B);
     var svgs = $$('.tile svg', el), sub;
@@ -454,7 +500,7 @@
     };
   };
 
-  /* 13 · Ölçeklenme hesabı */
+  /* 14 · Ölçeklenme hesabı */
   defs[12] = function (el) {
     var field = $('#field'), nh = $('#n-hoca'), nk = $('#n-cocuk'), endline = $('.endline', el), assume = $('.assume', el), row = $('.sc-row', el);
     var grps = [], state = 0, sub, nums = [{ h: 1, k: 3 }, { h: 10, k: 30 }, { h: 100, k: 300 }], shown = { h: 0, k: 0 };
@@ -521,7 +567,7 @@
     };
   };
 
-  /* 14 · Müfredat */
+  /* 15 · Müfredat */
   defs[13] = function (el) {
     var ready = $$('.book.ready', el), soon = $$('.book.soon', el), plank = $('.plank', el), hint = $('.shelf-hint', el);
     return {
@@ -541,7 +587,7 @@
     };
   };
 
-  /* 15 · Kapanış */
+  /* 16 · Kapanış */
   defs[14] = function (el) {
     return {
       steps: 0,
@@ -555,6 +601,7 @@
   };
 
   /* ------------------------------------------------------------ motor */
+  defs.splice(10, 0, defPano);   // 11. slayt: yönetim panosu (Ölçme ile Bugün arasına)
   var S = slideEls.map(function (el, i) {
     var d = defs[i](el);
     d.el = el; d.in = $('.in', el); d.vidList = $$('video', el);
@@ -633,9 +680,13 @@
   }
 
   /* ------------------------------------------------------------ video denetimi
-     Video olan slaytta sol altta durdur/oynat ve hız seçimi; videoya tıklamak da durdurur.
-     Seçilen hız slayt içinde (alt adımlarda) korunur, başka slayta geçince 1×'e döner. */
-  var vctl = $('#vctl'), vpp = $('#vc-pp'), spBtns = $$('#vctl .vc-sp button'), RATES = [.5, .75, 1, 1.5], rate = 1, userPaused = false;
+     Video olan slaytta sol altta durdur/oynat, geri/ileri sarma, sürüklenebilir ilerleme çubuğu ve hız seçimi;
+     videoya tıklamak da durdurur. Çubuk video slaytı boyunca ekranda kalır.
+     Videolar yarı hızda (0,5×) oynar; seçilen hız slayt içinde (alt adımlarda) korunur, başka slayta geçince 0,5×'e döner. */
+  var BASE = .5, SKIP = 2;
+  var vctl = $('#vctl'), vpp = $('#vc-pp'), spBtns = $$('#vctl .vc-sp button'), RATES = [.5, .75, 1, 1.5], rate = BASE, userPaused = false;
+  var vbar = $('#vc-bar'), vtrack = $('#vctl .vc-track'), vfill = $('#vc-fill'), vknob = $('#vc-knob'), vtime = $('#vc-t');
+  var curV = null, progRaf = 0, dragging = false, lastLabel = '';
   function effOpacity(el) {
     var o = 1;
     for (var n = el; n && n !== document.body; n = n.parentElement) {
@@ -651,8 +702,28 @@
     s.vidList.forEach(function (v) { var o = effOpacity(v); if (o > bo) { bo = o; best = v; } });
     return best;
   }
+  function fmt(t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60); }
+  function paintBar(t, d) {
+    var f = d > 0 && isFinite(d) ? Math.max(0, Math.min(1, t / d)) : 0;
+    vfill.style.transform = 'scaleX(' + f.toFixed(4) + ')';
+    vknob.style.left = (f * 100).toFixed(3) + '%';
+    var label = fmt(t) + ' / ' + fmt(d);
+    if (label !== lastLabel) {
+      lastLabel = label; vtime.textContent = label;
+      vbar.setAttribute('aria-valuenow', Math.round(f * 100));
+      vbar.setAttribute('aria-valuetext', label);
+    }
+  }
+  function progLoop() {
+    progRaf = 0;
+    if (!curV) return;
+    if (!dragging) paintBar(curV.currentTime, curV.duration);
+    progRaf = requestAnimationFrame(progLoop);
+  }
   function vSync() {
     var v = activeVideo();
+    curV = v;
+    if (v && !progRaf) progRaf = requestAnimationFrame(progLoop);
     document.body.classList.toggle('has-video', !!v);
     document.body.classList.toggle('vpaused', !!v && userPaused);
     var paused = !v || v.paused;
@@ -667,9 +738,47 @@
   }
   function vReset(slideChanged) {
     userPaused = false;
-    if (slideChanged && rate !== 1) setRate(1);
-    setTimeout(vSync, 60); setTimeout(vSync, 1300);
+    if (slideChanged && rate !== BASE) setRate(BASE);
+    setTimeout(vSync, 60); setTimeout(vSync, 800); setTimeout(vSync, 1300);
   }
+  /* sarma: çubuktan sürükleyerek, düğmelerle ya da J/L (virgül/nokta) tuşlarıyla */
+  function seekTo(v, t) {
+    if (!v || !(v.duration > 0)) return;
+    t = Math.max(0, Math.min(v.duration - .05, t));
+    try { v.currentTime = t; } catch (e) {}
+    if (v.paused && !userPaused) { v.playbackRate = rate; var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    paintBar(t, v.duration);
+  }
+  function skip(d) {
+    var v = curV || activeVideo();
+    if (v) { seekTo(v, (v.currentTime || 0) + d); vSync(); }
+  }
+  function dragTo(e) {
+    var v = curV, r = vtrack.getBoundingClientRect();
+    if (!v || !r.width) return;
+    seekTo(v, Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * v.duration);
+  }
+  function endDrag(e) {
+    if (!dragging) return;
+    dragTo(e); dragging = false; vbar.classList.remove('drag');
+    try { vbar.releasePointerCapture(e.pointerId); } catch (x) {}
+  }
+  vbar.addEventListener('pointerdown', function (e) {
+    if (!curV) curV = activeVideo();
+    if (!curV) return;
+    e.preventDefault(); e.stopPropagation();
+    dragging = true; vbar.classList.add('drag');
+    try { vbar.setPointerCapture(e.pointerId); } catch (x) {}
+    dragTo(e);
+  });
+  vbar.addEventListener('pointermove', function (e) { if (dragging) dragTo(e); });
+  vbar.addEventListener('pointerup', endDrag);
+  vbar.addEventListener('pointercancel', function (e) { dragging = false; vbar.classList.remove('drag'); });
+  vbar.addEventListener('click', function (e) { e.stopPropagation(); });
+  $('#vc-geri').addEventListener('click', function (e) { e.stopPropagation(); skip(-SKIP); });
+  $('#vc-ileri').addEventListener('click', function (e) { e.stopPropagation(); skip(SKIP); });
+  /* tıklanan düğme odakta kalmasın: kumandanın Boşluk/Enter tuşları sunuma gitsin */
+  $$('#vctl button').forEach(function (b) { b.addEventListener('click', function () { b.blur(); }); });
   function flash(v, kind) {
     if (!G || !v || !v.parentElement) return;
     var f = document.createElement('div'); f.className = 'vflash';
@@ -697,6 +806,7 @@
     ['play', 'pause', 'ended'].forEach(function (ev) { v.addEventListener(ev, vSync); });
     v.addEventListener('play', function () { if (v.playbackRate !== rate) v.playbackRate = rate; });
   });
+  setRate(BASE);
   function act(fn, ms) {
     var now = performance.now();
     if (now < lockUntil) return;
@@ -738,16 +848,21 @@
     else if (k === 'k' || k === 'K' || k === 'p' || k === 'P') { e.preventDefault(); togglePlay(); }
     else if (k === '-' || k === '_') { e.preventDefault(); stepRate(-1); }
     else if (k === '+' || k === '=') { e.preventDefault(); stepRate(1); }
+    else if (k === 'j' || k === 'J' || k === ',') { e.preventDefault(); skip(-SKIP); }
+    else if (k === 'l' || k === 'L' || k === '.') { e.preventDefault(); skip(SKIP); }
     else if (k === 'f' || k === 'F') {
       e.preventDefault();
       fullscreenToggle();
     }
   });
 
-  var tx = 0, ty = 0, tt = 0;
-  addEventListener('touchstart', function (e) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = Date.now(); }, { passive: true });
+  var tx = 0, ty = 0, tt = 0, tCtl = false;
+  addEventListener('touchstart', function (e) {
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = Date.now();
+    tCtl = !!(e.target && e.target.closest && e.target.closest('.vctl'));   // video çubuğunda sürükleme slayt değiştirmez
+  }, { passive: true });
   addEventListener('touchend', function (e) {
-    if (jOpen()) return;
+    if (jOpen() || tCtl) return;
     var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 50) return;
     var d = Math.abs(dy) > Math.abs(dx) ? -dy : -dx;
