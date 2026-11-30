@@ -30,6 +30,10 @@ PORT=3001 APP_ENV=test DATABASE_URL=postgresql://... BIA_JWT_SECRET=... npm star
 
 LiveKit'in ücretsiz planında kullanım bilgisi veren bir API yok. Toplayıcı açık odalara 30 saniyede bir bakıp katılımcı dakikalarını kendisi sayar; panelde "tahmini" yazar. Canlı ve test projeleri aynı aylık 5.000 dakikayı paylaşır. Ziyaretçi şehirleri DB-IP "IP to City Lite" veritabanından (CC BY 4.0) tahmin edilir; veritabanı ayda bir kendiliğinden güncellenir ve panelde kaynağı yazar.
 
+## Akademi yedeği (Firebase)
+
+`sunucu/yedek/firebase-yedek.mjs`: akademinin (Biri-LMS) Firebase verisini dış paket kullanmadan yedekler ve geri yükler. Bütün Firestore belgeleri (alt koleksiyonlar dahil, Firestore'un kendi değer biçimiyle) ve giriş hesapları satır satır JSON olarak yazılır; şifreler yalnız özet olarak, özetin ayarıyla birlikte. Sunucunun gece yedeği (`sunucu-kurulum/03-yedek.sh`) aracı canlı ve test projeleri için uygulamanın kendi kullanıcısıyla (`lms`, `lmstest`) çalıştırır ve sonucu `denetle` ile doğrular. Uygulamayla birlikte yayınlanmaz; `03-yedek.sh <klasör>` ile kurulur. Komutlar: `disa-aktar <ortam>`, `denetle <dosya|->`, `geri-yukle <ortam> <dosya|-> [--evet]` (`--evet` olmadan hiçbir şey yazmaz).
+
 ## Yayın
 
 `main`'e her push `.github/workflows/sunucu-yayin.yml` iş akışını çalıştırır: testler → sürüm klasörü (`sunucu/surum-hazirla.mjs`, üretim bağımlılıklarıyla) → klasörün kendi başına denenmesi → `rsync` ile `/srv/site/gelen/<sha>/` → `sudo /usr/local/bin/birlikte-yayinla site <sha>`. Betik servisi yeniden başlatır, sağlık kontrolü geçmezse önceki sürüme döner. GitHub sırları: `SUNUCU_SSH_ANAHTARI`, `SUNUCU_BILINEN_HOST` (`SUNUCU_ADRESI` ile aynı adla yazılmış host anahtarı satırı), `SUNUCU_ADRESI`.

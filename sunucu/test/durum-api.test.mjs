@@ -16,21 +16,22 @@ const DK = 60e3, SAAT = 3600e3, GUN = 86400e3;
 function site(ad, baslik, ek = {}) {
   return { ad, baslik, yerel: { ok: true, ms: 3 }, dis: { ok: true, durum: 200, ms: 40 }, kapaliSinds: null, son15: { istek: 50, hata: 0, bakim: 0, ortMs: 40 }, son24: { istek: 900, hata: 0, bakim: 0, ortMs: 42 }, kesintiler: [], acikOran24: 100, ...ek };
 }
-function anlik(ek = {}) {
+// simdi: örnek verideki bütün zamanların göreli olduğu an (API testleri gerçek saati kullanır).
+function anlik(ek = {}, simdi = SIMDI) {
   return {
     surum: 1,
-    uretildi: SIMDI - 5e3,
+    uretildi: simdi - 5e3,
     sunucu: { islemci: 5, bellek: { toplam: 8e9, kullanilan: 1.4e9 }, disk: { toplam: 96e9, kullanilan: 5e9 }, acikSaniye: 3 * GUN },
     servisler: { caddy: { durum: 'active' }, postgresql: { durum: 'active' } },
     siteler: [site('site', 'Ana site'), site('lms', 'Akademi'), site('lmstest', 'Akademi test'), site('ekip', 'Ekip')],
     ziyaret: { anlik: 3, bugun: 120, olaylar: [] },
     livekit: { dakika: 900, sinir: 5000, tahmin: 2100, projeler: { canli: { ok: true, odalar: [] }, test: { ok: true, odalar: [] } } },
-    yedek: { klasor: '2026-11-28', zaman: SIMDI - 10 * SAAT, boyut: 290000, sonuc: 'success' },
-    yayinlar: [{ zaman: SIMDI - 2 * SAAT, uygulama: 'site', surum: '4570645', sonuc: 'basarili' }],
+    yedek: { klasor: '2026-11-28', zaman: simdi - 10 * SAAT, boyut: 290000, sonuc: 'success' },
+    yayinlar: [{ zaman: simdi - 2 * SAAT, uygulama: 'site', surum: '4570645', sonuc: 'basarili' }],
     olaylar: [],
     guvenlik: { guncelleme: 0, guvenlik: 0, yenidenBaslatma: false, bakimModu: false },
-    sertifikalar: [{ alan: 'www.birlikteiyilik.com', bitis: SIMDI + 89 * GUN }],
-    alanAdi: { ad: 'birlikteiyilik.com', bitis: SIMDI + 120 * GUN },
+    sertifikalar: [{ alan: 'www.birlikteiyilik.com', bitis: simdi + 89 * GUN }],
+    alanAdi: { ad: 'birlikteiyilik.com', bitis: simdi + 120 * GUN },
     hatirlatmalar: [],
     ...ek
   };
@@ -135,7 +136,7 @@ async function girisCerezi(sifre = SIFRE) {
 }
 
 test('API: şifresiz istek 401, yanlış şifre 401, doğru şifre 90 günlük çerez', async () => {
-  writeFileSync(dosya, JSON.stringify(anlik({ uretildi: Date.now() })));
+  writeFileSync(dosya, JSON.stringify(anlik({}, Date.now())));
   const yok = await istek('GET');
   assert.equal(yok.status, 401);
   assert.equal((await yok.json()).giris, true);
@@ -158,7 +159,7 @@ test('API: şifresiz istek 401, yanlış şifre 401, doğru şifre 90 günlük �
 });
 
 test('API: şifre değişince eski çerezler geçersiz olur; çıkış çerezi siler', async () => {
-  writeFileSync(dosya, JSON.stringify(anlik({ uretildi: Date.now() })));
+  writeFileSync(dosya, JSON.stringify(anlik({}, Date.now())));
   const { cerez } = await girisCerezi();
   process.env.BIA_DURUM_PASSWORD = 'yepyeni-bir-panel-sifresi';
   assert.equal((await istek('GET', null, { Cookie: cerez })).status, 401);
@@ -171,7 +172,7 @@ test('API: şifre değişince eski çerezler geçersiz olur; çıkış çerezi s
 });
 
 test('API: yönetici oturumu da açar; öğretmen ve liste oturumu açmaz', async () => {
-  writeFileSync(dosya, JSON.stringify(anlik({ uretildi: Date.now() })));
+  writeFileSync(dosya, JSON.stringify(anlik({}, Date.now())));
   assert.equal((await istek('GET', null, { Authorization: `Bearer ${belge({ id: 'admin', role: 'admin' })}` })).status, 200);
   assert.equal((await istek('GET', null, { Authorization: `Bearer ${belge({ role: 'teacher', sub: 't1' })}` })).status, 401);
   assert.equal((await istek('GET', null, { Authorization: `Bearer ${belge({ role: 'directory' })}` })).status, 401);

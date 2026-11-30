@@ -52,7 +52,7 @@ jobs:
             api/bia-applications.js api/bia-news.js api/durum.js yonetim/durum.html 404/index.html index.html sw.js yoklama/index.html node_modules/pg/package.json; do
             test -e "$SURUM_KLASORU/$gerekli" || { echo "eksik: $gerekli"; exit 1; }
           done
-          for yasak in .git .github .hallmark .gitignore _src tests sunucu/test sunucu/durum sunucu/surum-hazirla.mjs yon/remotion content/applications node_modules/@electric-sql/pglite BASVURU-KURULUM.md; do
+          for yasak in .git .github .hallmark .gitignore _src tests sunucu/test sunucu/durum sunucu/yedek sunucu/surum-hazirla.mjs yon/remotion content/applications node_modules/@electric-sql/pglite BASVURU-KURULUM.md; do
             test ! -e "$SURUM_KLASORU/$yasak" || { echo "sürümde olmamalı: $yasak"; exit 1; }
           done
           test -z "$(find "$SURUM_KLASORU" -name '*.md' -not -path '*/node_modules/*' -print -quit)" || { echo "sürümde .md dosyası var"; exit 1; }

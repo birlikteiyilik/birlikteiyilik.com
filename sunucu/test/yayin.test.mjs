@@ -29,13 +29,13 @@ test('sürüme giren ama sunulmayan dosyalar yalnızca sunucunun çalışması i
 
 test('geliştirme dosyaları, testler, kaynaklar, belgeler ve eski şifreli arşivler sürüme girmez', () => {
   for (const file of release) {
-    assert.doesNotMatch(file, /^(_src|tests|node_modules|sunucu\/test|sunucu\/durum|yon\/remotion|content\/applications)\//, file);
+    assert.doesNotMatch(file, /^(_src|tests|node_modules|sunucu\/test|sunucu\/durum|sunucu\/yedek|yon\/remotion|content\/applications)\//, file);
     assert.doesNotMatch(file, /(^|\/)\./, file);
     assert.doesNotMatch(file, /\.md$/i, file);
   }
   for (const file of ['.github/workflows/sunucu-yayin.yml', '.hallmark/log.json', '.gitignore', 'BASVURU-KURULUM.md', 'sunucu/README.md',
     'sunucu/ORTAM.md', 'sunucu/ornek.env', 'sunucu/surum-hazirla.mjs', 'sunucu/test/statik.test.mjs', 'tests/bia-applications.test.mjs',
-    '_src/build.py', 'yon/remotion/package.json', 'content/applications/planning.enc.json', 'sunucu/durum/toplayici.mjs']) {
+    '_src/build.py', 'yon/remotion/package.json', 'content/applications/planning.enc.json', 'sunucu/durum/toplayici.mjs', 'sunucu/yedek/firebase-yedek.mjs']) {
     assert.equal(excludedFromRelease(file), true, file);
   }
 });
