@@ -140,7 +140,25 @@
       .fromTo(word, { clipPath: 'inset(-12% 100% -12% 0%)', y: 1.4 * r, opacity: 0 }, { clipPath: 'inset(-12% 0% -12% 0%)', y: 0, opacity: 1, duration: 1.3, ease: 'expo.out' }, at + .55);
   }
 
-  /* 1 · Derste */
+  /* 1 · Kapak */
+  defs.s1 = function (el) {
+    var disc = $('.cv-disc', el), hint = $('.cv-hint', el);
+    return {
+      steps: 0,
+      enter: function (tl) {
+        tl.fromTo(disc, { scale: .55, opacity: 0 }, { scale: 1, opacity: .9, duration: 1.9, ease: 'expo.out' }, 0);
+        pop(tl, $('.cv-lockup', el), .1);
+        var kind = $('.cv-kind', el), by = $('.cv-by', el);
+        tl.fromTo(kind, { opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.32em', duration: 1.3, ease: 'expo.out' }, .95);
+        revealWords(tl, $('.cv-tag', el), 1.3, { stagger: .06 });
+        tl.fromTo(by, { opacity: 0, y: 1.4 * R() }, { opacity: 1, y: 0, duration: 1.2, ease: 'power3.out' }, 2.0)
+          .fromTo(hint, { opacity: 0 }, { opacity: 1, duration: 1 }, 2.8)
+          .to(hint, { opacity: 0, duration: 1.4 }, 8);
+      }
+    };
+  };
+
+  /* 2 · Derste */
   defs.s5 = function (el) {
     var v = $('#v-derste'), pts = $$('.pt', el), bars = $$('.pbar b', el), card = $('.vcard', el);
     var T = [0, 7.5, 11.5, 14.5], seg = -1, rev = [false, false, false], raf = 0, on = false;
@@ -177,7 +195,7 @@
     };
   };
 
-  /* 2 · Başvurudan ilk derse */
+  /* 3 · Başvurudan ilk derse */
   defs.s7 = function (el) {
     var rs = $$('.rs', el), line = $('.rail-line b', el), blocks = $$('.s7s', el), phone = $('.dev-phone', el), lap = $('.dev-lap', el);
     var vs = [$('#v-k1'), $('#v-k2'), $('#v-k3'), $('#v-k4')], rail = $('.rail', el), cur = 0, sub;
@@ -239,7 +257,7 @@
     };
   };
 
-  /* 3 · Canlı ders */
+  /* 4 · Canlı ders */
   defs.s8 = function (el) {
     return {
       steps: 0,
@@ -254,7 +272,7 @@
     };
   };
 
-  /* 4 · Veli takibi */
+  /* 5 · Veli takibi */
   defs.s9 = function (el) {
     var cards = $$('.ac', el);
     return {
@@ -272,7 +290,7 @@
     };
   };
 
-  /* 5 · Ölçme */
+  /* 6 · Ölçme */
   defs.s10 = function (el) {
     var cards = $$('.oc', el);
     return {
@@ -291,7 +309,7 @@
     };
   };
 
-  /* 6 · Yönetim panosu (LMS'te Yönetim > Genel bakış, "Bir bakışta akademi")
+  /* 7 · Yönetim panosu (LMS'te Yönetim > Genel bakış, "Bir bakışta akademi")
      Sayaçlar sayarak artar, ders halkasının dilimleri sırayla çizilir, ilerleme halkaları dolar.
      GSAP yoksa ya da hareket azaltılmışsa halkalar baştan dolu görünür. */
   function defPano(el) {
@@ -337,7 +355,7 @@
     };
   }
 
-  /* 7 · Bugün */
+  /* 8 · Bugün */
   defs.s11 = function (el) {
     var cards = $$('.big-card', el);
     return {
@@ -355,7 +373,7 @@
     };
   };
 
-  /* 8 · Kapalı pilot */
+  /* 9 · Kapalı pilot */
   defs.s12 = function (el) {
     var A = $('.grpA', el), B = $('.grpB', el), cardsA = $$('.pc', el), tiles = $$('.tile', el), verdict = $('.verdict', el), hA = $('.h1', A), hB = $('.h2', B);
     var svgs = $$('.tile svg', el), sub;
@@ -404,7 +422,7 @@
     };
   };
 
-  /* 9 · Müfredat */
+  /* 10 · Müfredat */
   defs.s14 = function (el) {
     var ready = $$('.book.ready', el), soon = $$('.book.soon', el), planks = $$('.plank', el), hint = $('.shelf-hint', el);
     var marks = $$('.bk-or,.bk-ar', el), caps = $$('.shelf-cap', el), note = $('.shelf-note', el);
@@ -428,7 +446,7 @@
     };
   };
 
-  /* 10 · Kapanış */
+  /* 11 · Kapanış */
   defs.s15 = function (el) {
     return {
       steps: 0,
