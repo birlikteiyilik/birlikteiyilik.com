@@ -49,10 +49,6 @@
     el.textContent = '0';
     tl.to(o, { v: to, duration: dur || 1.4, ease: 'power2.out', onUpdate: function () { el.textContent = Math.round(o.v); } }, at);
   }
-  function numTween(el, from, to, dur, delay) {
-    var o = { v: from };
-    return G.to(o, { v: to, duration: dur, delay: delay || 0, ease: 'power3.inOut', onUpdate: function () { el.textContent = Math.round(o.v); } });
-  }
   function revealWords(tl, el, at, o) {
     o = o || {};
     var w = words(el);
@@ -134,7 +130,8 @@
   })();
 
   /* ------------------------------------------------------------ slayt tanımları */
-  var defs = [];
+  /* Her slaytın tanımı bölüm kimliğiyle eşleşir (defs.s5 → <section id="s5">); slayt sırası yalnız HTML'den gelir. */
+  var defs = {};
 
   function pop(tl, lockupEl, at) {
     var mark = $('.cv-mark', lockupEl), word = $('.cv-word', lockupEl), r = R();
@@ -143,73 +140,8 @@
       .fromTo(word, { clipPath: 'inset(-12% 100% -12% 0%)', y: 1.4 * r, opacity: 0 }, { clipPath: 'inset(-12% 0% -12% 0%)', y: 0, opacity: 1, duration: 1.3, ease: 'expo.out' }, at + .55);
   }
 
-  /* 1 · Kapak */
-  defs[0] = function (el) {
-    var disc = $('.cv-disc', el), hint = $('.cv-hint', el);
-    return {
-      steps: 0,
-      enter: function (tl) {
-        tl.fromTo(disc, { scale: .55, opacity: 0 }, { scale: 1, opacity: .9, duration: 1.9, ease: 'expo.out' }, 0);
-        pop(tl, $('.cv-lockup', el), .1);
-        var kind = $('.cv-kind', el), by = $('.cv-by', el);
-        tl.fromTo(kind, { opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.32em', duration: 1.3, ease: 'expo.out' }, .95);
-        revealWords(tl, $('.cv-tag', el), 1.3, { stagger: .06 });
-        tl.fromTo(by, { opacity: 0, y: 1.4 * R() }, { opacity: 1, y: 0, duration: 1.2, ease: 'power3.out' }, 2.0)
-          .fromTo(hint, { opacity: 0 }, { opacity: 1, duration: 1 }, 2.8)
-          .to(hint, { opacity: 0, duration: 1.4 }, 8);
-      }
-    };
-  };
-
-  /* 2 ve 3 · iki vuruşlu açıklama + video */
-  function twoBeat(vidId, tilt) {
-    return function (el) {
-      var b1 = $('.b1', el), b2 = $('.b2', el), card = $('.vcard', el), v = document.getElementById(vidId), sub;
-      return {
-        steps: 1, vids: [v],
-        enter: function (tl) {
-          G.set(b2, { autoAlpha: 0 }); hideWords(b2); G.set(b1, { autoAlpha: 1 });
-          G.set(card, { transformPerspective: 1600 });
-          tl.fromTo(card, { rotationX: 38, y: 6 * R(), opacity: 0, rotation: tilt * 3 }, { rotationX: 0, y: 0, opacity: 1, rotation: tilt, duration: 1.5, ease: 'expo.out' }, 0);
-          revealWords(tl, b1, .25, { stagger: .05 });
-          tl.call(function () { playV(v, 0); }, null, .7);
-        },
-        step: function (n, inst) {
-          if (sub) sub.kill();
-          var a = n ? b1 : b2, b = n ? b2 : b1;
-          if (inst) { G.set(a, { autoAlpha: 0 }); G.set(b, { autoAlpha: 1 }); G.set(words(b), { yPercent: 0 }); return; }
-          sub = G.timeline();
-          sub.to(words(a), { yPercent: -118, duration: .55, ease: 'power3.in', stagger: .012 }, 0)
-            .set(a, { autoAlpha: 0 }, .65).set(b, { autoAlpha: 1 }, .6);
-          sub.fromTo(words(b), { yPercent: 118, rotation: 3 }, { yPercent: 0, rotation: 0, duration: 1.15, ease: 'expo.out', stagger: .05 }, .62);
-        },
-        kill: function () { if (sub) sub.kill(); }
-      };
-    };
-  }
-  defs[1] = twoBeat('v-neden', 1.1);
-  defs[2] = twoBeat('v-mesafe', -1.1);
-
-  /* 4 · Nasıl */
-  defs[3] = function (el) {
-    var cards = $$('.card3', el), clip = $('.sb-clip', el), bar = $('.splitbar', el);
-    return {
-      steps: 0,
-      enter: function (tl) {
-        fold(tl, cards, 0, { stagger: .2, dur: 1.35 });
-        cards.forEach(function (c, i) {
-          $$('.cn', c).forEach(function (n) { count(tl, n, .45 + i * .2, 1.3); });
-          tl.fromTo($$('.c-unit,.c-sub,.c-top', c), { opacity: 0, y: .8 * R() }, { opacity: 1, y: 0, duration: .9, ease: 'power3.out', stagger: .06 }, .7 + i * .2);
-        });
-        tl.fromTo(bar, { opacity: 0, y: 1.5 * R() }, { opacity: 1, y: 0, duration: .8, ease: 'power3.out' }, 1.5)
-          .fromTo(clip, { clipPath: 'inset(0 100% 0 0 round 2.7rem)' }, { clipPath: 'inset(0 0% 0 0 round 2.7rem)', duration: 1.5, ease: 'expo.inOut' }, 1.65)
-          .fromTo($$('.seg span', clip), { opacity: 0 }, { opacity: 1, duration: .8, stagger: .35 }, 2.3);
-      }
-    };
-  };
-
-  /* 5 · Derste */
-  defs[4] = function (el) {
+  /* 1 · Derste */
+  defs.s5 = function (el) {
     var v = $('#v-derste'), pts = $$('.pt', el), bars = $$('.pbar b', el), card = $('.vcard', el);
     var T = [0, 7.5, 11.5, 14.5], seg = -1, rev = [false, false, false], raf = 0, on = false;
     function tick() {
@@ -245,30 +177,8 @@
     };
   };
 
-  /* 6 · Pul defteri */
-  defs[5] = function (el) {
-    var album = $('.album', el), slots = $$('.slot', el), sws = $$('.sw', el);
-    return {
-      steps: 0,
-      enter: function (tl) {
-        var r = R();
-        G.set(album, { transformPerspective: 2200, transformOrigin: '50% 100%' });
-        revealWords(tl, $('.h1', el), .15, { stagger: .07 });
-        revealWords(tl, $('.lead', el), .5, { stagger: .02, dur: 1 });
-        tl.fromTo(album, { rotationX: -38, y: 5 * r, opacity: 0 }, { rotationX: 0, y: 0, opacity: 1, duration: 1.6, ease: 'expo.out' }, .1)
-          .fromTo(slots, { opacity: 0, scale: .86 }, { opacity: 1, scale: 1, duration: .8, ease: 'back.out(1.5)', stagger: .035 }, .8);
-        var seed = 3; function rr() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 - .5; }
-        sws.forEach(function (s, i) {
-          var lesson = i < 3, at = lesson ? 1.5 + i * .3 : 2.5 + (i - 3) * .15;
-          tl.fromTo(s, { opacity: 0, x: (lesson ? -16 : 14 + rr() * 8) * r, y: -22 * r - rr() * 6 * r, rotation: rr() * 90, scale: 1.55 },
-            { opacity: 1, x: 0, y: 0, rotation: 0, scale: 1, duration: 1.05, ease: 'back.out(1.35)' }, at);
-        });
-      }
-    };
-  };
-
-  /* 7 · Başvurudan ilk derse */
-  defs[6] = function (el) {
+  /* 2 · Başvurudan ilk derse */
+  defs.s7 = function (el) {
     var rs = $$('.rs', el), line = $('.rail-line b', el), blocks = $$('.s7s', el), phone = $('.dev-phone', el), lap = $('.dev-lap', el);
     var vs = [$('#v-k1'), $('#v-k2'), $('#v-k3'), $('#v-k4')], rail = $('.rail', el), cur = 0, sub;
     var ZOOM = [null, { s: 1.28, o: '50% 52%' }, { s: 1.4, o: '50% 64%' }, { s: 1.2, o: '50% 52%' }];
@@ -329,8 +239,8 @@
     };
   };
 
-  /* 8 · Canlı ders */
-  defs[7] = function (el) {
+  /* 3 · Canlı ders */
+  defs.s8 = function (el) {
     return {
       steps: 0,
       enter: function (tl) {
@@ -344,8 +254,8 @@
     };
   };
 
-  /* 9 · Veli takibi */
-  defs[8] = function (el) {
+  /* 4 · Veli takibi */
+  defs.s9 = function (el) {
     var cards = $$('.ac', el);
     return {
       steps: 0,
@@ -362,9 +272,9 @@
     };
   };
 
-  /* 10 · Ölçme */
-  defs[9] = function (el) {
-    var cards = $$('.oc', el), lines = $$('.gc-line', el);
+  /* 5 · Ölçme */
+  defs.s10 = function (el) {
+    var cards = $$('.oc', el);
     return {
       steps: 0,
       enter: function (tl) {
@@ -375,21 +285,15 @@
         $$('.cn', el).forEach(function (n, i) { count(tl, n, 1 + i * .2, 1.5); });
         tl.fromTo($$('.oc-weeks i', el), { scaleY: 0 }, { scaleY: 1, duration: .9, ease: 'expo.out', stagger: .1 }, 1.3)
           .fromTo($$('.oc-mini b', el), { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: 'expo.out', stagger: .12 }, 1.5);
-        lines.forEach(function (p, i) {
-          var L = p.getTotalLength ? p.getTotalLength() : 400;
-          p.style.strokeDasharray = L;
-          tl.fromTo(p, { strokeDashoffset: L }, { strokeDashoffset: 0, duration: 1.6, ease: 'power2.inOut' }, 1.4 + i * .15);
-        });
         tl.fromTo($$('.kn-r i', el), { scale: .7, opacity: 0 }, { scale: 1, opacity: 1, duration: .5, ease: 'back.out(1.8)', stagger: .04 }, 1.4);
         tl.fromTo($('.pnote', el), { opacity: 0 }, { opacity: 1, duration: 1 }, 2.6);
       }
     };
   };
 
-  /* 11 · Yönetim panosu (LMS'te Yönetim > Genel bakış, "Bir bakışta akademi")
+  /* 6 · Yönetim panosu (LMS'te Yönetim > Genel bakış, "Bir bakışta akademi")
      Sayaçlar sayarak artar, ders halkasının dilimleri sırayla çizilir, ilerleme halkaları dolar.
-     GSAP yoksa ya da hareket azaltılmışsa halkalar baştan dolu görünür. Bu slayt sonradan eklendi;
-     aşağıdaki defs[10..14] tanımları motorda bir sıra kayar (bkz. defs.splice). */
+     GSAP yoksa ya da hareket azaltılmışsa halkalar baştan dolu görünür. */
   function defPano(el) {
     var stats = $$('.pn-stat', el), cards = $$('.pn-card', el), segs = $$('.pn-seg', el), rings = $$('.pn-ring', el);
     var C = 2 * Math.PI * 50, GAP = 1.4, total = 0, acc = 0;
@@ -433,8 +337,8 @@
     };
   }
 
-  /* 12 · Bugün (motorda defs[11]) */
-  defs[10] = function (el) {
+  /* 7 · Bugün */
+  defs.s11 = function (el) {
     var cards = $$('.big-card', el);
     return {
       steps: 0,
@@ -451,8 +355,8 @@
     };
   };
 
-  /* 13 · Kapalı pilot */
-  defs[11] = function (el) {
+  /* 8 · Kapalı pilot */
+  defs.s12 = function (el) {
     var A = $('.grpA', el), B = $('.grpB', el), cardsA = $$('.pc', el), tiles = $$('.tile', el), verdict = $('.verdict', el), hA = $('.h1', A), hB = $('.h2', B);
     var svgs = $$('.tile svg', el), sub;
     function toB(tl, at) {
@@ -500,95 +404,32 @@
     };
   };
 
-  /* 14 · Ölçeklenme hesabı */
-  defs[12] = function (el) {
-    var field = $('#field'), nh = $('#n-hoca'), nk = $('#n-cocuk'), endline = $('.endline', el), assume = $('.assume', el), row = $('.sc-row', el);
-    var grps = [], state = 0, sub, nums = [{ h: 1, k: 3 }, { h: 10, k: 30 }, { h: 100, k: 300 }], shown = { h: 0, k: 0 };
-    for (var i = 0; i < 100; i++) {
-      var g = document.createElement('div'); g.className = 'grp';
-      g.innerHTML = '<i class="fg t"></i><i class="fg k k1"></i><i class="fg k k2"></i><i class="fg k k3"></i>';
-      field.appendChild(g); grps.push(g);
-    }
-    function pos(s, i) {
-      var r = R(), FW = 104 * r, FH = 23 * r, w = 22 * r, h = 17.5 * r, cx, cy, sc, vis = true;
-      if (s === 0) {
-        cx = FW / 2; cy = FH / 2; sc = 1; vis = i === 0;
-        if (!vis) sc = 0;
-      } else if (s === 1) {
-        var j = i % 10; cx = (j + .5) * FW / 10; cy = FH / 2; sc = .42; vis = i < 10; if (!vis) sc = 0;
-      } else {
-        cx = ((i % 20) + .5) * FW / 20; cy = (Math.floor(i / 20) + .5) * FH / 5; sc = .2;
-      }
-      return { x: cx - w / 2, y: cy - h / 2, s: sc, o: vis ? 1 : 0 };
-    }
-    function layout(s, inst) {
-      if (!G) { grps.forEach(function (g, i) { var p = pos(2, i); g.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) scale(' + p.s + ')'; }); nh.textContent = 100; nk.textContent = 300; return; }
-      if (inst) {
-        grps.forEach(function (g, i) { var p = pos(s, i); G.set(g, { x: p.x, y: p.y, scale: p.s, opacity: p.o }); });
-        return;
-      }
-      G.to(grps, {
-        x: function (i) { return pos(s, i).x; }, y: function (i) { return pos(s, i).y; },
-        scale: function (i) { return pos(s, i).s; }, opacity: function (i) { return pos(s, i).o; },
-        duration: 1.5, ease: 'expo.inOut', overwrite: true,
-        stagger: { each: s === 0 ? .006 : .009, from: s === 0 ? 'end' : 'start' }
-      });
-    }
-    function setNums(s, inst) {
-      var t = nums[s];
-      if (inst) { nh.textContent = t.h; nk.textContent = t.k; shown = { h: t.h, k: t.k }; return; }
-      numTween(nh, shown.h, t.h, 1.5); numTween(nk, shown.k, t.k, 1.5, .08); shown = { h: t.h, k: t.k };
-    }
-    return {
-      steps: 2,
-      relayout: function () { layout(state, true); },
-      enter: function (tl) {
-        state = 0; shown = { h: 0, k: 0 };
-        var r = R();
-        hideWords(endline); hideWords(assume);
-        layout(0, true);
-        G.set(grps, { opacity: 0, scale: 0 });
-        tl.fromTo($('.eyebrow', el), { opacity: 0, y: -1 * r }, { opacity: 1, y: 0, duration: 1 }, 0);
-        revealWords(tl, assume, .25, { stagger: .05 });
-        tl.fromTo(row, { opacity: 0, y: 1.5 * r }, { opacity: 1, y: 0, duration: 1, ease: 'expo.out' }, .9);
-        tl.call(function () { setNums(0, false); }, null, 1.0);
-        tl.fromTo(grps[0], { opacity: 0, scale: .8, y: pos(0, 0).y + 5 * r }, { opacity: 1, scale: 1, y: pos(0, 0).y, duration: 1.5, ease: 'back.out(1.5)' }, 1.0);
-      },
-      step: function (n, inst) {
-        if (sub) sub.kill();
-        state = n;
-        setNums(n, inst);
-        layout(n, inst);
-        sub = G.timeline();
-        if (n === 2) { sub.fromTo(words(endline), { yPercent: 118, rotation: 3 }, { yPercent: 0, rotation: 0, duration: 1.3, ease: 'expo.out', stagger: .06 }, 2.6); if (inst) sub.progress(1); }
-        else sub.to(words(endline), { yPercent: 118, duration: .4, ease: 'power2.in' }, 0);
-      },
-      kill: function () { if (sub) sub.kill(); }
-    };
-  };
-
-  /* 15 · Müfredat */
-  defs[13] = function (el) {
-    var ready = $$('.book.ready', el), soon = $$('.book.soon', el), plank = $('.plank', el), hint = $('.shelf-hint', el);
+  /* 9 · Müfredat */
+  defs.s14 = function (el) {
+    var ready = $$('.book.ready', el), soon = $$('.book.soon', el), planks = $$('.plank', el), hint = $('.shelf-hint', el);
+    var marks = $$('.bk-or,.bk-ar', el), caps = $$('.shelf-cap', el), note = $('.shelf-note', el);
     return {
       steps: 0,
       enter: function (tl) {
         var r = R();
         revealWords(tl, $('.h1', el), .1, { stagger: .07 });
         G.set(ready, { transformPerspective: 1600 });
-        tl.fromTo(plank, { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 1.4, ease: 'expo.out' }, .3)
-          .fromTo(ready, { rotationX: -90, opacity: 0 }, { rotationX: 0, opacity: 1, duration: 1.3, ease: 'back.out(1.2)', stagger: .28 }, .9)
-          .fromTo($$('.chk', el), { scale: 0, rotation: -40 }, { scale: 1, rotation: 0, duration: .7, ease: 'back.out(2.2)', stagger: .28 }, 1.7)
+        tl.fromTo(planks, { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 1.4, ease: 'expo.out', stagger: .2 }, .3)
+          .fromTo(caps, { opacity: 0, y: -.6 * r }, { opacity: 1, y: 0, duration: .8, ease: 'power3.out', stagger: .2 }, .9)
+          .fromTo(ready, { rotationX: -90, opacity: 0 }, { rotationX: 0, opacity: 1, duration: 1.3, ease: 'back.out(1.2)', stagger: .24 }, .9)
+          .fromTo($$('.chk', el), { scale: 0, rotation: -40 }, { scale: 1, rotation: 0, duration: .7, ease: 'back.out(2.2)', stagger: .24 }, 1.7)
+          .fromTo(marks, { opacity: 0, scale: .6 }, { opacity: 1, scale: 1, duration: .6, ease: 'back.out(2)', stagger: .18 }, 2.2)
           .fromTo(soon, { x: 16 * r, opacity: 0 }, { x: 0, opacity: 1, duration: 1.2, ease: 'expo.out', stagger: .3 }, 2.6)
           .fromTo($$('.tag', el), { scale: 0, rotation: -25, transformOrigin: '50% 100%' }, { scale: 1, rotation: -3, duration: .7, ease: 'back.out(2)', stagger: .3 }, 3.1);
         G.set($$('.tag', el), { xPercent: -50 });
-        if (hint) tl.fromTo(hint, { opacity: 0, y: 1.2 * r }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out' }, 3.6);
+        if (note) tl.fromTo(note, { opacity: 0, y: 1.2 * r }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out' }, 3.5);
+        if (hint) tl.fromTo(hint, { opacity: 0, y: 1.2 * r }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out' }, 3.9);
       }
     };
   };
 
-  /* 16 · Kapanış */
-  defs[14] = function (el) {
+  /* 10 · Kapanış */
+  defs.s15 = function (el) {
     return {
       steps: 0,
       enter: function (tl) {
@@ -601,9 +442,9 @@
   };
 
   /* ------------------------------------------------------------ motor */
-  defs.splice(10, 0, defPano);   // 11. slayt: yönetim panosu (Ölçme ile Bugün arasına)
+  defs['s-pano'] = defPano;
   var S = slideEls.map(function (el, i) {
-    var d = defs[i](el);
+    var d = defs[el.id](el);
     d.el = el; d.in = $('.in', el); d.vidList = $$('video', el);
     return d;
   });
@@ -682,8 +523,8 @@
   /* ------------------------------------------------------------ video denetimi
      Video olan slaytta sol altta durdur/oynat, geri/ileri sarma, sürüklenebilir ilerleme çubuğu ve hız seçimi;
      videoya tıklamak da durdurur. Çubuk video slaytı boyunca ekranda kalır.
-     Videolar yarı hızda (0,5×) oynar; seçilen hız slayt içinde (alt adımlarda) korunur, başka slayta geçince 0,5×'e döner. */
-  var BASE = .5, SKIP = 2;
+     Videolar normal hızda (1×) başlar; seçilen hız slayt içinde (alt adımlarda) korunur, başka slayta geçince 1×'e döner. */
+  var BASE = 1, SKIP = 2;
   var vctl = $('#vctl'), vpp = $('#vc-pp'), spBtns = $$('#vctl .vc-sp button'), RATES = [.5, .75, 1, 1.5], rate = BASE, userPaused = false;
   var vbar = $('#vc-bar'), vtrack = $('#vctl .vc-track'), vfill = $('#vc-fill'), vknob = $('#vc-knob'), vtime = $('#vc-t');
   var curV = null, progRaf = 0, dragging = false, lastLabel = '';
