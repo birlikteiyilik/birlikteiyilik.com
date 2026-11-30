@@ -8,7 +8,7 @@
   "topicCount": 56,
   "pdfFile": "birlikte-iyilik-ahlak-egitim-programi-7-10-yas.pdf",
   "sourceSha256": "52d83511d10716414b277d69c9d346f19ec9ffa903898685e3a98c00269ccbc3",
-  "pdfSha256": "9389b6363c7048b61256baf663de6f5df1cf3bdc2bb2e8ef3f7e225733221d68",
+  "pdfSha256": "6dc8d510b9138b17d070f5a15fb88d5b0497b179ae688bdefb79e21f82c6e96b",
   "topics": [
     {
       "number": 1,
@@ -770,7 +770,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/tr/resource/80589610/evimizdeki-kaynaklar\nhttps://wordwall.net/es/resource/69834740/temel-ihtiya%C3%A7lar-ve-istekler",
+          "text": "",
           "pages": [
             23
           ]
@@ -834,8 +834,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/tr/resource/80589610/evimizdeki-kaynaklar",
-        "https://wordwall.net/es/resource/69834740/temel-ihtiya%C3%A7lar-ve-istekler",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://dinimizislam.com/",
         "https://www.turktakvim.com/"
@@ -863,7 +861,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/tr/resource/6085955/sosyal-beceri-kartlar%C4%B1\nhttps://wordwall.net/tr/resource/8999179/1-s%C4%B1n%C4%B1f-de%C4%9Ferler-e%C4%9Fitimi-kar%C4%B1%C5%9F%C4%B1k-sorular",
+          "text": "",
           "pages": [
             25
           ]
@@ -928,8 +926,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/tr/resource/6085955/sosyal-beceri-kartlar%C4%B1",
-        "https://wordwall.net/tr/resource/8999179/1-s%C4%B1n%C4%B1f-de%C4%9Ferler-e%C4%9Fitimi-kar%C4%B1%C5%9F%C4%B1k-sorular",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://dinimizislam.com/"
       ]
@@ -2245,7 +2241,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/tr/resource/57703911/hayat-bilgisi/nezaket-ifadeleri",
+          "text": "",
           "pages": [
             69
           ]
@@ -2312,7 +2308,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/tr/resource/57703911/hayat-bilgisi/nezaket-ifadeleri",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://dinimizislam.com/"
       ]
@@ -2430,7 +2425,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/tr/resource/35336535/evdeki-g%C3%B6rev-ve-sorumluluklarimiz",
+          "text": "",
           "pages": [
             77
           ]
@@ -2494,7 +2489,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/tr/resource/35336535/evdeki-g%C3%B6rev-ve-sorumluluklarimiz",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://www.huzurpinari.com/"
       ]
@@ -3075,7 +3069,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/tr/resource/9852648/sevgi-sayg%C4%B1",
+          "text": "",
           "pages": [
             99
           ]
@@ -3141,7 +3135,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/tr/resource/9852648/sevgi-sayg%C4%B1",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://dinimizislam.com/",
         "https://www.huzurpinari.com/",
@@ -3170,7 +3163,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/resource/56408917/arkada%C5%9Fl%C4%B1k-dostluk",
+          "text": "",
           "pages": [
             103
           ]
@@ -3236,7 +3229,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/resource/56408917/arkada%C5%9Fl%C4%B1k-dostluk",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://dinimizislam.com/",
         "https://www.huzurpinari.com/"
@@ -3542,7 +3534,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/resource/73489025/t%C3%BCrk%C3%A7e/milli-ve-dini-bayramlar",
+          "text": "",
           "pages": [
             118
           ]
@@ -3608,7 +3600,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/resource/73489025/t%C3%BCrk%C3%A7e/milli-ve-dini-bayramlar",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://dinimizislam.com/",
         "https://www.turkiyegazetesi.com.tr/kose-yazilari/abdullatif-uyan/-bayramlik-al-baba-216619",
@@ -3817,7 +3808,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/bg/resource/37787104/akraba",
+          "text": "",
           "pages": [
             129
           ]
@@ -3881,7 +3872,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/bg/resource/37787104/akraba",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://dinimizislam.com/"
       ]
@@ -5022,7 +5012,7 @@
         },
         {
           "key": "materials",
-          "text": "https://wordwall.net/tr/resource/100098370/4-s%C4%B1n%C4%B1f-aile-i%C3%A7i-ileti%C5%9Fim",
+          "text": "",
           "pages": [
             170
           ]
@@ -5086,7 +5076,6 @@
         }
       ],
       "links": [
-        "https://wordwall.net/tr/resource/100098370/4-s%C4%B1n%C4%B1f-aile-i%C3%A7i-ileti%C5%9Fim",
         "https://www.hakikatkitabevi.net/book.php?bookCode=001",
         "https://dinimizislam.com/search_google_cse.asp?q=karde%C5%9Flik+din&x=0&y=0#gsc.tab=0&gsc.q=karde%C5%9Flik%20din&gsc.page=1",
         "https://www.turkiyegazetesi.com.tr/kose-yazilari/abdullatif-uyan/kardesin-karli-cikti-595954"
