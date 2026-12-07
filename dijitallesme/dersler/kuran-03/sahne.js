@@ -13,7 +13,7 @@
     GORSELLER.forEach(function (a) { liste[a] = api.yol('gorsel/' + a + '.webp'); });
     var hazir = T.yukle(liste, api.yukleniyor);
     var PG = 1696, PH = 954, AR = "'Amiri', serif", KOBALT = '#17307f', ALTIN = '#d9a93f';
-    var H = CFG.harfler, N = H.length, HX = 1130, HY = 430, OX = 400, OY = 470;
+    var H = CFG.harfler, N = H.length, HX = 1130, HY = 380, LY = 350, OX = 400, OY = 470;   // HY yan levhanın, LY ortadaki levhanın ortası
     var XS = N === 3 ? [1100, 800, 500] : [1190, 930, 670, 410];
 
     function ic(t, a, d) { return Math.min(1, Math.max(0, (t - a) / (d || 1))); }
@@ -24,7 +24,9 @@
     function plaka(ad, o) { return T.ciz(ad, Object.assign({ g: PG, h: PH }, o || {})); }
     function harf(m, boy) {
       var e = E2('text', { 'text-anchor': 'middle', direction: 'rtl', 'font-family': AR, 'font-size': boy, fill: KOBALT, opacity: 0 }, svg);
-      e.textContent = m; e.setAttribute('lang', 'ar'); return e;
+      e.textContent = m; e.setAttribute('lang', 'ar');
+      if (api.ciz.harfOrtala) api.ciz.harfOrtala(e);   // (0, 0) harfin mürekkep ortası: harf levhanın tam ortasına konur
+      return e;
     }
     function yer(e, x, y, o, s) {
       e.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')' + (s ? ' scale(' + s.toFixed(3) + ')' : ''));
@@ -59,10 +61,11 @@
         T.ciz(ad, { x: OX, y: OY + Math.sin(a * 1.1) * 6, g: b.g, h: b.h, d: 0.3, r: Math.sin(a * 0.8) * 1.2, o: nesneO * gir, parilti: 0.5 });
       }
       plaka('on', { d: 1.05, ruzgar: 0.35, y: 455 });
-      if (yan > 0.002) T.ciz('levha', { x: HX, y: 380, g: 780, d: 0, o: Math.min(1, yan * 1.5), parilti: 0.5 });
+      if (yan > 0.002) T.ciz('levha', { x: HX, y: HY, g: 780, d: 0, o: Math.min(1, yan * 1.5), parilti: 0.5 });
       var orta = Math.max(tw(t, AN.hat1 - 0.5, 0.7) * (1 - tw(t, AN.bu - 0.2, 0.7)), tw(t, AN.ayr - 0.25, 0.7) * (1 - tw(t, AN.ev - 0.2, 0.9)));
       if (acik === 'esles') orta = 0;   // eşleştirme kendi kâğıdında açılır
-      if (orta > 0.002) T.ciz('levha', { x: 800, y: kr(980, 350, orta), g: 1180, d: 0, o: Math.min(1, orta * 1.5), parilti: 0.5 });
+      var oy = kr(980, LY, orta);
+      if (orta > 0.002) T.ciz('levha', { x: 800, y: oy, g: 1180, d: 0, o: Math.min(1, orta * 1.5), parilti: 0.5 });
       T.izBitir();
       // levhadaki harf ve nesnenin noktaları
       H.forEach(function (h, n) {
@@ -80,9 +83,10 @@
       var dO = tw(t, AN.ayr - 0.25, 0.7) * (1 - tw(t, AN.ev - 0.2, 0.9)) * (acik && acik !== 'ayrim' ? 0 : 1);
       dizi.forEach(function (e, n) {
         e.setAttribute('fill', t >= AN.son3 ? '#2f7d4f' : KOBALT);
-        yer(e, XS[n], N === 3 ? 410 : 400, dO);
+        yer(e, XS[n], oy, dO);
       });
     }
-    return { hazir: hazir, ciz: ciz };
+    // okuma durağının harf satırı da ortadaki levhanın ortasına oturur
+    return { hazir: hazir, ciz: ciz, okumaY: LY };
   };
 })();

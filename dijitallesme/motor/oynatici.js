@@ -4,6 +4,8 @@
    Roller: bireysel (kendi başına) · ogrenci (canlı derste) · ogretmen (canlı dersi yönetir) */
 (function () {
   'use strict';
+  // Canlı oturumun planlanan süresi (dakika): okuma + ders 25, yalnız okuma 15, yalnız ders 10.
+  function oturumDk(s) { return s && Number.isFinite(s.durationMinutes) && s.durationMinutes > 0 ? s.durationMinutes : 25; }
   var DO = window.DO, el = DO.el;
   var GEN = 1600, YUK = 900;
   function kurum() { return DO.LmsDers && DO.LmsDers.aktif; }
@@ -21,9 +23,6 @@
   O.baslat = function () {
     var ders = DO._ders;
     if (!ders) { document.body.innerHTML = '<p style="padding:40px;font:18px sans-serif">Ders dosyası yüklenemedi.</p>'; return; }
-    O.ders = ders;
-    O.kok = ders._kok || '';
-    O.medya = ders._medya || O.kok;   // ses ve görsel; sahne kodu ve veri hiçbir zaman bu kökten okunmaz
     O.rol = DO.param('rol', 'bireysel');
     if (['bireysel', 'ogrenci', 'ogretmen'].indexOf(O.rol) < 0) O.rol = 'bireysel';
     O.oda = DO.odaDuzelt(DO.param('oda')) || null;
@@ -50,17 +49,7 @@
       try { var kayitli = JSON.parse(sessionStorage.getItem('do:oda:' + O.oda) || 'null'); if (kayitli) Object.assign(O.odaDurum, kayitli); } catch (e) { /* yok */ }
     }
 
-    // Düz sıra. Akademide (hesaplı ders) "Ders özeti" ekranı yoktur: ders pul makinesiyle biter,
-    // hocanın gördüğü süre ve işlendi bilgisi yönetim panelinde durur. Sondaki kapanış bloğu sıraya girmez.
-    O.ozetsiz = kurum();
-    ders.bolumler.forEach(function (b, bi) {
-      b.bloklar.forEach(function (blok) {
-        blok._bolum = bi;
-        if (O.ozetsiz && blok.tur === 'kapanis') return;
-        O.sira.push(blok);
-      });
-    });
-    O.maxToplam = O.sira.reduce(function (t, b) { return t + blokMax(b); }, 0);
+    dersKur(ders);
 
     iskelet();
     if (DO.Tahta) DO.Tahta.kur(O);
@@ -74,6 +63,32 @@
     document.addEventListener('fullscreenchange', olcekle);
     girisPerdesi();
   };
+
+  /* Dersin sıralı blokları ve medya kökleri. Okuma ↔ günün dersi geçişinde aynı sayfada yeniden çağrılır. */
+  function dersKur(ders) {
+    O.ders = ders;
+    O.kok = ders._kok || '';
+    O.medya = ders._medya || O.kok;   // ses ve görsel; sahne kodu ve veri hiçbir zaman bu kökten okunmaz
+    // Düz sıra. Akademide (hesaplı ders) "Ders özeti" ekranı yoktur: ders pul makinesiyle biter,
+    // hocanın gördüğü süre ve işlendi bilgisi yönetim panelinde durur. Sondaki kapanış bloğu sıraya girmez.
+    O.ozetsiz = kurum();
+    O.sira = [];
+    ders.bolumler.forEach(function (b, bi) {
+      b.bloklar.forEach(function (blok) {
+        blok._bolum = bi;
+        if (O.ozetsiz && blok.tur === 'kapanis') return;
+        O.sira.push(blok);
+      });
+    });
+    /* Kod derslerinde alttaki anlatım, altyazı ve efekt düğmeleri yoktur (stil.css). Eski bir derste kapatılıp
+       saklanan ayar bu derste sesi ya da altyazıyı açılamaz biçimde susturmasın diye burada açılır. */
+    if (O.sira.some(function (b) { return b.tur === 'kodDers'; })) {
+      O.ayar = { anlatim: true, altyazi: true };
+      if (DO.depo.oku('do:efekt', true) === false && !DO.param('bot')) { DO.sesAcik = true; DO.depo.yaz('do:efekt', true); }
+      if (O.dom && O.dom.anlatimDug) { anlatimYaz(); altyaziYaz(); efektYaz(); }
+    }
+    O.maxToplam = O.sira.reduce(function (t, b) { return t + blokMax(b); }, 0);
+  }
 
   function blokMax(b) {
     var tanim = DO.Bloklar[b.tur];
@@ -98,17 +113,12 @@
 
     // Üst bilgi
     d.ilerleme = el('div', { class: 'hud-ilerleme' });
-    O.ders.bolumler.forEach(function (b) {
-      var adet = sayilan(b);
-      var parca = el('div', { class: 'hud-parca', style: { flex: adet, '--renk': b.renk || '#4f7a3a' } }, el('i'));
-      parca.title = b.ad;
-      d.ilerleme.appendChild(parca);
-    });
+    ilerlemeKur();
     d.bolumAd = el('span', { class: 'hud-bolum' });
     d.puan = el('span', { class: 'hud-puan', html: '<b>0</b>' });
     d.sayac = el('span', { class: 'hud-sayac' });
     d.ust = el('div', { class: 'hud-ust' }, [
-      el('div', { class: 'hud-sol' }, [el('span', { class: 'hud-ders', text: O.ders.kisaAd || O.ders.ad }), d.bolumAd]),
+      el('div', { class: 'hud-sol' }, [d.dersAd = el('span', { class: 'hud-ders', text: O.ders.kisaAd || O.ders.ad }), d.bolumAd]),
       el('div', { class: 'hud-sag' }, [d.puan, d.sayac])
     ]);
     d.sahne.appendChild(d.ilerleme);
@@ -181,6 +191,17 @@
     });
   }
 
+  function ilerlemeKur() {
+    var d = O.dom;
+    d.ilerleme.innerHTML = '';
+    O.ders.bolumler.forEach(function (b) {
+      var adet = sayilan(b);
+      var parca = el('div', { class: 'hud-parca', style: { flex: adet, '--renk': b.renk || '#4f7a3a' } }, el('i'));
+      parca.title = b.ad;
+      d.ilerleme.appendChild(parca);
+    });
+  }
+
   function olcekle() {
     var a = O.dom.alan;   /* yerleşim boyutu: dikey telefondaki CSS dönüşünden etkilenmez */
     var s = Math.min(a.clientWidth / GEN, a.clientHeight / YUK);
@@ -206,7 +227,10 @@
     O.dom.sahne.classList.toggle('tam-bol', bol);
     if (bol) {
       var ust = parseFloat(getComputedStyle(tamPanel).paddingTop) || 0;
-      ortu = Math.max(0, tamPanel.offsetHeight - ust - (bosluk / 2 + kayma));
+      // Hocamızın şeridi panelin altında akar: alt parçayla birlikte sığmalı, yoksa Devam düğmesi ekranın dışında kalıyordu (1 Aralık 2026)
+      var serit = tepsi.querySelector(':scope > .kd-sinif');
+      var seritH = serit ? Math.max(0, serit.offsetTop + serit.offsetHeight - (tamPanel.offsetTop + tamPanel.offsetHeight)) : 0;
+      ortu = Math.max(0, tamPanel.offsetHeight + seritH - ust - (bosluk / 2 + kayma));
       if (ortu > YUK * s * 0.55) { tamPanel.dataset.bolunmez = '1'; bol = false; ortu = 0; O.dom.sahne.classList.remove('tam-bol'); }
     }
     O.dom.sahne.style.setProperty('--tam-ortu', Math.round(ortu) + 'px');
@@ -353,7 +377,7 @@
         el('div', { class: 'giris-selam' }, [maskot, el('p', { text: selam })]),
         el('span', { class: 'giris-etiket', text: etiket }),
         el('h1', { id: 'giris-baslik', text: girisAdi }),
-        el('p', { class: 'giris-alt', text: oturum ? (devam ? '25 dakikalık canlı ders. Kaldığımız yerden birlikte devam ediyoruz.' : '25 dakikalık canlı ders. Birlikte başlıyoruz.') : kitapGirisi ? 'Kendi hızında okuma' : kurum() ? 'Kendi hızında incele. Bu çalışma hocanla kaldığın yeri ve ders puanını değiştirmez.' : ders.ozet || '' }),
+        el('p', { class: 'giris-alt', text: oturum ? (devam ? oturumDk(oturum) + ' dakikalık canlı ders. Kaldığımız yerden birlikte devam ediyoruz.' : oturumDk(oturum) + ' dakikalık canlı ders. Birlikte başlıyoruz.') : kitapGirisi ? 'Kendi hızında okuma' : kurum() ? 'Kendi hızında incele. Bu çalışma hocanla kaldığın yeri ve ders puanını değiştirmez.' : ders.ozet || '' }),
         bilgiler.length ? el('ul', { class: 'giris-bilgi' }, bilgiler.map(function (b) { return el('li', { text: b }); })) : null,
         sinif ? sinif.kutu : null,
         kimlik || el('label', { class: 'giris-label', 'for': 'giris-ad', text: O.rol === 'ogretmen' ? 'Hocamızın adı' : 'Adın' }),
@@ -363,15 +387,15 @@
       ])
     ]);
     if (oturum && O.rol === 'ogretmen' && !Number.isFinite(DO.LmsDers.session.startedAt)) {
-      kart.querySelector('.giris-alt').textContent = (O.rol === 'ogretmen' ? 'Şimdi cihazlarınızı hazırlayabilirsiniz. 25 dakikalık süre sınıfa bağlandığında başlayacak.' : 'Şimdi cihazlarını hazırlayabilirsin. 25 dakikalık süre sınıfa bağlandığında başlayacak.');
+      kart.querySelector('.giris-alt').textContent = (O.rol === 'ogretmen' ? 'Şimdi cihazlarınızı hazırlayabilirsiniz. ' + oturumDk(oturum) + ' dakikalık süre sınıfa bağlandığında başlayacak.' : 'Şimdi cihazlarını hazırlayabilirsin. ' + oturumDk(oturum) + ' dakikalık süre sınıfa bağlandığında başlayacak.');
       var cancelPreparation = el('button', {class: 'dug ikincil', text: 'Hazırlığı iptal et', type: 'button', onclick: async function () {
         cancelPreparation.disabled = true;
-        try { await DO.LmsDers.cancelPreparation(); if (medyaGiris) medyaGiris.kapat(); location.assign('panel.html'); }
+        try { await DO.LmsDers.cancelPreparation(); if (medyaGiris) medyaGiris.kapat(); location.assign('/panel'); }
         catch (error) { cancelPreparation.disabled = false; kart.querySelector('.giris-alt').textContent = error.message || 'Hazırlık kapatılamadı. Yeniden deneyin.'; }
       }});
       kart.querySelector('.giris-dugmeler').append(cancelPreparation);
     }
-    if (kurum() || O.rol === 'bireysel') perde.appendChild(el('a', { class: 'giris-geri', href: 'panel.html', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><span>Panelim</span>' }));
+    if (kurum() || O.rol === 'bireysel') perde.appendChild(el('a', { class: 'giris-geri', href: '/panel', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><span>Panelim</span>' }));
     perde.appendChild(kart);
     var medyaGiris = null;
     O.dom.yerlesim.inert = true;
@@ -416,9 +440,6 @@
     if (window.DO_SUNUM) { adGirdi.value = 'Misafir'; setTimeout(function () { basla(null); }, 0); }
     adGirdi.addEventListener('keydown', function (e) { if (e.key === 'Enter') basla(devam); });
     if (panelden && DO.param('devam') === '1' && devam && (kayitliAd || bolumGirisi) && !DO.param('bot')) setTimeout(function () { basla(devam); }, 0);
-    // Okuma + ders oturumunda bölüm değişince sayfa diğer derse geçer; hazırlık ekranı yeniden sorulmaz.
-    if (oturum && DO.LmsDers.bolumGecisi && DO.LmsDers.bolumGecisi()) setTimeout(function () { basla(devam); }, 0);
-
     var basladi = false;
     function basla(devamVerisi) {
       if (basladi) return;
@@ -458,7 +479,7 @@
      derse katılır, oyunlarda kendisi cevap verir; cevapları Hocamızın ekranında da görünür. */
   function denemeKur() {
     var d = O.dom;
-    var src = 'ders.html?d=' + encodeURIComponent(O.ders.id) + '&rol=ogrenci&oda=' + encodeURIComponent(O.oda) + '&bot=1&sekme=deneme&ad=' + encodeURIComponent('Deneme Öğrencisi');
+    var src = '/ders?d=' + encodeURIComponent(O.ders.id) + '&rol=ogrenci&oda=' + encodeURIComponent(O.oda) + '&bot=1&sekme=deneme&ad=' + encodeURIComponent('Deneme Öğrencisi');
     var cerceve = el('iframe', { class: 'deneme-cerceve', src: src, title: 'Deneme öğrencisinin ekranı' });
     var pencere = el('div', { class: 'deneme-pencere' }, [
       el('div', { class: 'deneme-ust' }, [
@@ -499,6 +520,8 @@
     return !zorunlu || (O.durum[b.id] && O.durum[b.id].tamam);
   }
   O.git = function (yeni, kullanici) {
+    // Ders değişirken öteki cihazdan gelen "git"ler eski dersin ekranına uygulanmaz; geçişten sonra konum yeniden istenir.
+    if (O.dersGecisi) return;
     if (kurum() && DO.LmsDers.ending) return;
     if (kullanici && DO.Okuma && DO.Okuma.acik) return;
     var quiz = DO.CanliSoru && DO.CanliSoru.active;
@@ -556,7 +579,7 @@
     Kayit().devamYaz({ b: yeni, d: O.durum });
     if (DO.Canli.acik) {
       DO.Canli.benimBlok = yeni;
-      if (O.rol === 'ogretmen') { DO.Canli.gonder('git', { blok: yeni, kilit: O.kilit, oda: O.odaDurum }); yansiKur(); kilitSerit(); puanYaz(); }
+      if (O.rol === 'ogretmen') { O.odaDurum.ders = O.ders.id; DO.Canli.gonder('git', { blok: yeni, kilit: O.kilit, oda: O.odaDurum }); yansiKur(); kilitSerit(); puanYaz(); }
       else {
         DO.Canli.gonder('konum', { blok: yeni });
         // Kendi ekranımız yeniden kuruldu: Hocamızdaki yansıma da baştan başlasın
@@ -569,6 +592,79 @@
     if (O.rol === 'ogretmen') panelYaz();
     // Son blok ders sonudur
     if (yeni === O.sira.length - 1) dersBitti();
+  };
+
+  /* ---------------- Ders değişimi (aynı sayfada) ----------------
+     Okuma ↔ günün dersi geçişinde sayfa yenilenmez: canlı oda, kamera ve mikrofon aynı kalır, yalnız ders içeriği değişir. */
+  var onyuk = Object.create(null);
+  function dersYol(ders, dosya) { return /^(https?:|data:|\/)/.test(dosya) ? dosya : (MEDYA.test(dosya) ? (ders._medya || ders._kok || '') : (ders._kok || '')) + dosya; }
+  /* Öteki dersin sahne betiği ve anlatım sesi arka planda ısıtılır; geçiş anında bekleme olmaz.
+     Ses için en az meta veri gelir (preload), tarayıcı önbelleği bloğun kendi isteğini hızlandırır. */
+  O.onYukle = function (ders) {
+    if (!ders || !ders.bolumler || (O.ders && ders.id === O.ders.id) || onyuk[ders.id]) return;
+    var kayit = onyuk[ders.id] = { sesler: [], betikler: [] };
+    ders.bolumler.forEach(function (b) {
+      b.bloklar.forEach(function (blok) {
+        if (blok.tur !== 'kodDers') return;
+        if (blok.sahneDosya && blok.sahne && !(DO.KodDersSahne && DO.KodDersSahne[blok.sahne])) {
+          var sc = document.createElement('script');
+          sc.src = dersYol(ders, blok.sahneDosya); sc.async = true;
+          sc.onerror = function () { delete onyuk[ders.id]; };   // geçişte blok kendi betiğini yeniden ister
+          document.body.appendChild(sc); kayit.betikler.push(sc);
+        }
+        if (blok.ses) {
+          try { var a = new Audio(dersYol(ders, blok.ses)); a.preload = 'auto'; kayit.sesler.push(a); } catch (e) { /* ses ısıtılamadı */ }
+        }
+      });
+    });
+  };
+  function onYukSil(id) {
+    var k = onyuk[id]; if (!k) return;
+    k.sesler.forEach(function (a) { try { a.removeAttribute && a.removeAttribute('src'); a.src = ''; } catch (e) { /* kapalı */ } });
+    delete onyuk[id];
+  }
+  var gecis = null;
+  O.dersDegistir = function (dersId) {
+    if (!kurum() || !DO.LmsDers.session || !O.ders) return Promise.resolve(false);
+    if (O.ders.id === dersId) return Promise.resolve(true);
+    if (gecis && gecis.id === dersId) return gecis.p;
+    var L = DO.LmsDers, kendi = { id: dersId };
+    O.dersGecisi = true;     // hazırlık sürerken öteki cihazdan gelen "git" eski dersin ekranına uygulanmaz
+    kendi.p = (async function () {
+      try {
+        var veri = await L.gecisHazirla(dersId);            // ders verisi + kayıtlar hazır; öğretmenin yeri ve bekleyen yazılar gönderildi
+        if (!DO.Canli || DO.Canli.bitti || L.ending) return false;
+        var yeni = veri.lesson;
+        // Eski dersin ekranı: ses, sayaçlar ve etkinlik dinleyicileri kapanır (canlı oda ve medya izleri değil)
+        if (O.aktif && O.aktif.temizle) { try { O.aktif.temizle(); } catch (e) { console.error(e); } }
+        (O.temizlikler || []).forEach(function (f) { try { f(); } catch (e) { /* yok */ } });
+        O.temizlikler = []; O.anlatimlar = []; O.aktif = null; O.aktifEylem = null; O.openVideoQuestions = null; O.i = -1;
+        O.dom.icerik.innerHTML = '';
+        O.durum = {}; O.gunluk = []; O.yansi = {}; O.yerelGunluk = {}; O.ogrDurum = {}; O.canliCevaplar = []; O.bitirenler = {};
+        O.izlenenSecim = null; O.sonIzlenen = null;
+        // Kayıt bağlamı yeni dersin olur: ilerleme ve pul kayıtları o dersin kimliğiyle yazılır
+        L.gecisUygula(dersId, veri);
+        DO._ders = yeni; dersKur(yeni); onYukSil(dersId);
+        ilerlemeKur();
+        O.dom.dersAd.textContent = yeni.kisaAd || yeni.ad;
+        document.title = yeni.ad + ' · Birlikte İyilik Akademi';
+        document.querySelectorAll('.atolye-ders-adi strong').forEach(function (e) { e.textContent = yeni.kisaAd || yeni.ad; });
+        Kayit().dersDegistir({ id: yeni.id, ad: yeni.ad });
+        var devam = O.devamDuzelt(Kayit().devamVerisi());
+        Kayit().kaydet(devam ? 'devamEtti' : 'basladi', { id: '', ad: yeni.ad, tur: 'lesson' }, null, { hedefler: Kayit().hedefAdlari().join(',') });
+        if (devam && devam.d) O.durum = devam.d;
+        puanYaz();
+        try { history.replaceState(history.state, '', L.dersAdresi(dersId)); } catch (e) { /* adres çubuğu güncellenemedi; ders yine açık */ }
+        O.dersGecisi = false;
+        O.olcekle();
+        O.git(devam ? Math.min(devam.b, O.sira.length - 1) : 0);
+        // Hocanın konumu: öğrenci yeni dersi açınca hocadan yerini ister (kilit açıksa hocayı izler)
+        if (DO.Canli.acik && O.rol === 'ogrenci') DO.Canli.gonder('merhaba', { blok: O.i });
+        return true;
+      } finally { O.dersGecisi = false; if (gecis === kendi) gecis = null; }
+    })();
+    gecis = kendi;
+    return kendi.p;
   };
 
   function sayilan(b) { return b.bloklar.filter(function (x) { return O.sira.indexOf(x) >= 0; }).length; }
@@ -769,13 +865,22 @@
       if (!dosya) return null;
       var ses = new Audio(O.yol(dosya)), kapandi = false;
       ses.preload = 'auto';
+      if (DO.Ses) DO.Ses.kaydet(ses, { tur: 'anlatim' });
       (O.anlatimlar = O.anlatimlar || []).push(ses);
+      var istenir = function () { return O.ayar.anlatim !== false && sesBende(); };
+      // Tarayıcı sesi başlatmaya izin vermezse sahnede "Sesi aç" çıkar; dokunuş aynı anlatımı yeniden başlatır.
+      var reddedildi = function (h) {
+        if (kapandi || !DO.Ses || !DO.Ses.engelBildir) return;
+        DO.Ses.engelBildir(h, { id: 'blok-anlatim', sahne: O.dom && O.dom.sahne, bende: istenir,
+          gecerli: function () { return !kapandi && !ses.ended && !O.duraklatildi; }, tekrar: function () { return cal(); } });
+      };
       var cal = function () {
         if (kapandi || !sesBende() || O.duraklatildi) return;
-        var p = ses.play(); if (p && p.catch) p.catch(function () { /* izin yok */ });
+        var p; try { p = ses.play(); } catch (e) { p = Promise.reject(e); }
+        if (p && p.then) return p.then(function () { if (!kapandi && DO.Ses && DO.Ses.engelKalk) DO.Ses.engelKalk('blok-anlatim'); }, reddedildi);
       };
       if (O.ayar.anlatim && sesBende()) ctx.zaman(cal, 450);
-      O.temizlikler.push(function () { ses.pause(); ses.src = ''; });
+      O.temizlikler.push(function () { kapandi = true; ses.pause(); ses.src = ''; if (DO.Ses && DO.Ses.engelKalk) DO.Ses.engelKalk('blok-anlatim'); });
       ses.addEventListener('ended', function () { ctx.kaydet('deneyimledi', { id: 'anlatim', ad: 'Sesli anlatım dinlendi' }); });
       return {
         ses: ses, cal: cal, durdur: function () { ses.pause(); },
@@ -873,7 +978,9 @@
     try { sekme = sessionStorage.getItem('do:sekme'); if (!sekme) { sekme = DO.uuid().slice(0, 6); sessionStorage.setItem('do:sekme', sekme); } } catch (e) { sekme = DO.uuid().slice(0, 6); }
     if (DO.param('sekme')) sekme = DO.param('sekme');   // deneme öğrencisi aynı sekmede ayrı kişi sayılır
     C.baslat({ oda: O.oda, id: kurum() ? O.ogrenci.id : O.ogrenci.id + '#' + sekme, ad: O.ogrenci.ad, rol: O.rol, blok: 0 });
-    C.odaDurumu = function () { if (O.rol !== 'ogretmen') return null; O.odaDurum.kilit = O.kilit; return O.odaDurum; };
+    C.odaDurumu = function () { if (O.rol !== 'ogretmen') return null; O.odaDurum.kilit = O.kilit; O.odaDurum.ders = O.ders.id; return O.odaDurum; };
+    // Hocanın oda durumu başka bir dersten geliyorsa (ders değişirken) bu cihazdaki ders ekranını oynatmaz.
+    function baskaDers(oda) { return !!(oda && oda.ders && oda.ders !== O.ders.id); }
     if (O.dom.gorusme) DO.Gorusme.baslat();
 
     /* Ortak ekran eylemleri (iki rol için de) */
@@ -891,7 +998,7 @@
     if (O.rol === 'ogrenci') {
       O.kilit = false;
       function odaUygula(d, blokSira) {
-        if (!d) return;
+        if (!d || baskaDers(d)) return;
         var blok = O.sira[O.i];
         var eskiMod = blok ? O.blokModu(blok) : null, eskiSes = sesBende();
         O.odaDurum = d;
@@ -906,6 +1013,7 @@
         kilitSerit(); dugmeleriYaz();
       }
       C.olay.on('git', function (m) {
+        if (baskaDers(m.veri.oda)) return;
         if (m.veri.oda) { var d = m.veri.oda; d.kilit = !!m.veri.kilit; O.odaDurum = d; }
         O.kilit = !!m.veri.kilit;
         kilitSerit();
@@ -918,7 +1026,7 @@
         if (O.kilit && m.veri.blok != null && m.veri.blok !== O.i) O.git(m.veri.blok);
       });
       C.olay.on('tanit', function (m) {
-        if (m.gonderen.rol !== 'ogretmen') return;
+        if (m.gonderen.rol !== 'ogretmen' || baskaDers(m.veri.oda)) return;
         if (m.veri.oda) O.odaDurum = m.veri.oda;
         O.kilit = O.odaDurum.kilit !== false;
         kilitSerit();
@@ -1170,7 +1278,11 @@
     var sesli = DO.Gorusme && DO.Gorusme.katilimciMedya && C.baglanti.livekit === 'hazir';
     p.appendChild(el('div', { class: 'panel-ogr-baslik' }, [
       el('h3', { text: 'Öğrenciler (' + ogrenciler.length + ')' }),
-      sesli && ogrenciler.length ? el('button', { class: 'soz-dug sustur-dug', text: 'Herkesi sessize al', title: 'Öğrencilerin mikrofonunu kapatır; açmak yine öğrencidedir', onclick: function () { DO.Gorusme.herkesiSustur(); bildir('Öğrencilerden mikrofonlarını kapatmaları istendi', 'bilgi'); } }) : null
+      sesli && ogrenciler.length && DO.Gorusme.medyaDurumu ? (function () {
+        var hepsiSessiz = !!(DO.Gorusme.medyaDurumu() || {}).tum;
+        return el('button', { class: 'soz-dug sustur-dug', text: hepsiSessiz ? 'Herkesin sesini aç' : 'Herkesi sessize al', title: hepsiSessiz ? 'Öğrenciler mikrofonlarını yeniden açabilir' : 'Öğrencilerin mikrofonu kilitlenir; söz verdiğiniz öğrencinin mikrofonu açılır',
+          onclick: function () { if (hepsiSessiz) DO.Gorusme.herkesinSesiniAc(); else DO.Gorusme.herkesiSustur(); } });
+      })() : null
     ]));
     if (!ogrenciler.length) p.appendChild(el('p', { class: 'panel-bos', html: kurum() ? 'Öğrencilerin ders panelinden katılması bekleniyor.' : 'Henüz kimse katılmadı.<br>Yukarıdaki <b>WhatsApp</b> düğmesiyle öğrencinize bağlantı gönderin.' }));
     var cevaplar = (O.canliCevaplar || []).filter(function (c) { return c.blok === blok.id; });

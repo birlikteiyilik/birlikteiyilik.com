@@ -17,6 +17,8 @@
    okuma (Elifbâ ve Kur'ân): kip 'birlikte' kâri okur çocuk tekrar eder, 'kulak' kâri okur çocuk bulur, 'tek' çocuk
    okur hoca Tamam/Bir daha der, 'av' tahtadaki bütün örnekleri bulur, 'ayir' iki kümeye ayırır (kalın, ince),
    'nokta' gövdeye noktaları koyup harfi kurar. parcalar [{m, ad, dinle}]; dinle kısa kâri kaydıdır (api.sesParca).
+   Satır durağın y'sine, sahne okumaY verirse (harflerin levhası) oraya oturur. Arapça harf kutusunda mürekkebinin
+   ortasına göre ortalanır (arOrtala); sahnedeki harf için api.ciz.harfOrtala(e).
    Ders verisinde pullar varsa ilgili durak bitince kesilmemiş dörtgen baskı tepsiye uçar (bloklar-pul.js).
    Kanıt: bilgi durakları ilk denemede 10 puandır, yanlışta ceza yoktur; dizme ve dokun bitirene 10 puandır,
    seçim duraklarına puan verilmez, canlı derste hoca değerlendirir. İpucu kullanımı ayrı kaydedilir. */
@@ -54,6 +56,103 @@
   };
   DO.KodDersCiz = Ciz;
 
+  /* ——— Arapça harfin ortası ———
+     Amiri'nin satır payı (ascent/descent) büyüktür ve harfin mürekkebi her harfte başka yerdedir: Elif taban çizgisinin
+     üstünde uzanır, Be'nin noktası alttadır, Cim aşağı sarkar. Satıra göre yerleşen harf kutusunun ortasında durmaz.
+     Bu yüzden harfin gerçek çizgisi (mürekkebi) tuvalde ölçülür (measureText: actualBoundingBox, fontBoundingBox) ve
+     harf mürekkebinin ortasına göre yerleştirilir. Tek tek derse kaydırma yazılmaz; her harf kendi ölçüsünden ortalanır. */
+  var AR_YAZI = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
+  var arOlculer = {}, arTuval = null, arSvg = [], arDinleyiciler = [];
+  function arMurekkep(metin, font) {
+    var k = font + '|' + metin;
+    if (arOlculer[k]) return arOlculer[k];
+    var f = typeof document !== 'undefined' && document.fonts;
+    // Yazı tipi gelmeden ölçülmez (yedek yazı tipinin ölçüsü yanlış olur); gelince 'loadingdone' yeniden ölçtürür
+    if (f && f.check) { var hazir = true; try { hazir = f.check(font, metin); } catch (e) { /* ölçülebilir say */ } if (!hazir) { f.load(font, metin).catch(function () {}); return null; } }
+    if (!arTuval) { try { arTuval = document.createElement('canvas').getContext('2d'); } catch (e) { arTuval = null; } }
+    if (!arTuval || !arTuval.measureText) return null;
+    arTuval.font = font; arTuval.textAlign = 'center'; arTuval.textBaseline = 'alphabetic';
+    if ('direction' in arTuval) arTuval.direction = 'rtl';
+    var m = arTuval.measureText(metin);
+    if (!(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0) || !(m.fontBoundingBoxAscent + m.fontBoundingBoxDescent > 0)) return null;
+    return (arOlculer[k] = { sol: m.actualBoundingBoxLeft, sag: m.actualBoundingBoxRight, ust: m.actualBoundingBoxAscent, alt: m.actualBoundingBoxDescent,
+      fUst: m.fontBoundingBoxAscent, fAlt: m.fontBoundingBoxDescent });
+  }
+  function arFont(e) {
+    var cs = window.getComputedStyle ? window.getComputedStyle(e) : null;
+    var boy = e.getAttribute && e.getAttribute('font-size'), aile = e.getAttribute && e.getAttribute('font-family');
+    if (boy && aile) return (e.getAttribute('font-weight') || 400) + ' ' + (/^[\d.]+$/.test(boy) ? boy + 'px' : boy) + ' ' + aile;
+    return cs && cs.fontSize ? cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily : null;
+  }
+  /* Sahnedeki Arapça harf (SVG text): (0, 0) noktası harfin mürekkep ortası olur, sahne harfi translate ile levhanın
+     ortasına koyar; scale de bu noktanın çevresinde büyütür. x ve y öznitelikleri bu iş için ayrılır.
+     Döner: {x, y} kaydırma (y, taban çizgisinin mürekkep ortasına uzaklığıdır); e._kdOrta'da da durur. */
+  Ciz.harfOrtala = function (e) {
+    if (arSvg.indexOf(e) < 0) arSvg.push(e);
+    var font = arFont(e), m = font ? arMurekkep(e.textContent, font) : null;
+    var o = m ? { x: (m.sol - m.sag) / 2, y: (m.ust - m.alt) / 2 } : { x: 0, y: 0 };
+    e.setAttribute('x', o.x.toFixed(2)); e.setAttribute('y', o.y.toFixed(2));
+    e._kdOrta = o;
+    return o;
+  };
+  /* Kutunun ortası ile yazının mürekkep ortası arasındaki fark, kutunun kendi pikseliyle.
+     m: arMurekkep ölçüsü, yazi: metnin satır kutusu (Range; boyu yazı tipinin ascent + descent payıdır),
+     kutu: çerçeve, olcek: ekrandaki büyütme (sahne ölçeği, scale). */
+  function arKayma(m, yazi, kutu, olcek) {
+    var taban = yazi.top + yazi.height * m.fUst / (m.fUst + m.fAlt);
+    var mx = yazi.left + yazi.width / 2 + (m.sag - m.sol) / 2 * olcek, my = taban - (m.ust - m.alt) / 2 * olcek;
+    return { x: (kutu.left + kutu.width / 2 - mx) / olcek, y: (kutu.top + kutu.height / 2 - my) / olcek };
+  }
+  Ciz.arKayma = arKayma;
+  /* Durak kutularındaki Arapça yazı: metin tek bir sarmalayıcıya (<kd-yazi>) alınır, sarmalayıcı mürekkebin
+     ortası kutunun ortasına gelecek kadar kaydırılır. transform yerleşimi değiştirmez, kutu yerinde kalır.
+     Sarmalayıcı span değildir: ".kd-canli span" gibi kurallar ona dokunmaz, yazının boyu ve yazı tipi değişmez.
+     [yazının öğesi, ortasına oturacağı kutu (yoksa kendisi), kaydırmayı üst öğeye --ar-govde-x/y diye bildir]
+     Nokta durağında gövdenin içindeki nokta yeri (Cim'in çanağı) gövdeyle birlikte kayar. */
+  var AR_KUTU = [['.kd-harf'], ['.kd-nk-govde', null, true], ['.kd-ar .cip'], ['.kd-ar .secenek'], ['.kd-ar .kd-yuva'],
+    ['.kd-ar .kd-kartlar:not(.resimli) .kd-kart > span', '.kd-kart'], ['.kd-ar .kd-canli-cevap']];
+  function arSarmala(e) {
+    var c = e.childNodes;
+    if (!c) return null;
+    if (c.length === 1 && c[0].nodeType === 1 && c[0].tagName === 'KD-YAZI') return c[0];
+    if (c.length !== 1 || c[0].nodeType !== 3 || !AR_YAZI.test(c[0].nodeValue)) return null;
+    var y = c[0], s = document.createElement('kd-yazi');
+    e.insertBefore(s, y); s.appendChild(y);
+    return s;
+  }
+  function arYerlestir(e, kutu, bildir) {
+    var s = arSarmala(e); if (!s) return;
+    // data-ar-olcu: ortalama başka bir yazının ölçüsüyle yapılır (nokta durağında kurulan harf gövdesinin yerinde kalır)
+    var metin = (e.getAttribute && e.getAttribute('data-ar-olcu')) || s.textContent;
+    var font = arFont(s), m = font ? arMurekkep(metin, font) : null;
+    if (!m || !kutu.offsetWidth) return;
+    var kr = kutu.getBoundingClientRect(), olcek = kr.width / kutu.offsetWidth;
+    var r = document.createRange(); r.selectNodeContents(s);
+    var yr = r.getBoundingClientRect();
+    if (!olcek || !yr.height) return;
+    var once = s._kdKayma || { x: 0, y: 0 }, k = arKayma(m, yr, kr, olcek);
+    var x = Math.round((once.x + k.x) * 10) / 10, y = Math.round((once.y + k.y) * 10) / 10;
+    if (Math.abs(x - once.x) < 0.3 && Math.abs(y - once.y) < 0.3) return;
+    s._kdKayma = { x: x, y: y };
+    s.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
+    if (bildir && e.parentNode && e.parentNode.style) { e.parentNode.style.setProperty('--ar-govde-x', x + 'px'); e.parentNode.style.setProperty('--ar-govde-y', y + 'px'); }
+  }
+  function arOrtala(kok) {
+    if (!kok || !kok.querySelectorAll || !window.getComputedStyle || !document.createRange) return;
+    AR_KUTU.forEach(function (s) {
+      Array.prototype.forEach.call(kok.querySelectorAll(s[0]), function (e) {
+        try { arYerlestir(e, s[1] ? e.closest(s[1]) || e : e, s[2]); } catch (x) { /* ölçülemedi: yazı olduğu yerde kalır */ }
+      });
+    });
+  }
+  // Yazı tipi sonradan gelince eski ölçüler atılır, sahne harfleri ve açık durak yeniden ortalanır
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () {
+    arOlculer = {};
+    arSvg = arSvg.filter(function (e) { return e.isConnected; });
+    arSvg.forEach(function (e) { Ciz.harfOrtala(e); });
+    arDinleyiciler.forEach(function (f) { f(); });
+  });
+
   /* Durak özellikleri (veri şeması) ve sahneye giden olaylar; sahne.durak(id, olay, veri) alır, ayrıntı skill'deki motor.md'de.
      dokun   hepsi: true → bitiren kart(lar) her varlık denenene kadar kapalı, panelde "n / N"; olay 'ilerleme' {n, N}, 'hepsi'
              secenekler [metin], dogru (sıra), geri [metin], aciklama → tek kart yerine şıklar (hepsi varsa keşiften sonra); olay 'bitti'
@@ -63,7 +162,7 @@
      secim   duzen: 'orta' → kararan sahne, ortada kart (tepsi yok)
      her tür tepsi, ust → tepsi yüksekliği ve sahnenin yukarı kayması (≤ 200 tepsi sıkı düzene geçer)
      api     sfx(dosya, {dongu, ses}) → {dur(), ses(v), bitti()}; sfxHepsiniDur(); acikDurakIlerleme() → {n, N} | null */
-  var YER = { kaydir: [150, 30], sira: [176, 0], yerlestir: [240, 40], olmasa: [320, 130], dizme: [230, 150], dokun: [262, 0], secim: [320, 0], serit: [380, 0], okuma: [206, 0] };
+  var YER = { kaydir: [150, 30], sira: [176, 0], yerlestir: [240, 40], olmasa: [320, 130], dizme: [230, 150], dokun: [262, 0], secim: [320, 0], serit: [380, 0], okuma: [214, 0] };
   /* Durağın yerleşimi: yer 'alt' (tepsi + sahne kayması), 'tam' (sahnenin kendisinde) ya da 'orta' (kararan sahne, ortada kart) */
   function yerHesapla(d) {
     if (d.duzen === 'defter' || d.tur === 'eslestir') return { yer: 'tam', tepsi: 0, ust: 0 };
@@ -91,6 +190,7 @@
          Duraklarda her öğrenci kendi cevabını verir; hamlesi Hocamıza gider, sınıf şeridinde görünür.
          Birebirde Hocamızın paneli öğrencinin hamlesini aynen gösterir. */
       var hoca = ctx.rol === 'ogretmen';
+      var OTO_DEVAM = false;   // herkes bitirince durak kendiliğinden geçilmez; Hocamız "Devam et" der
       function tekEkran() { return ctx.ortak(); }
       function takipci() { return !hoca && tekEkran(); }
       function izleyen() { return hoca && tekEkran(); }
@@ -136,8 +236,24 @@
         tepsiIzle.observe(kok, { attributes: true, attributeFilter: ['class', 'data-yer'] }); tepsiIzle.observe(katman, { childList: true });
         ctx.oynatici.temizlikler.push(function () { tepsiIzle.disconnect(); });
       }
+      // Duraktaki Arapça harfler kutularının ortasına oturur: durak açılınca, yazı ya da durum değişince, ölçü ve yazı tipi değişince
+      if (window.MutationObserver && window.requestAnimationFrame) {
+        var arSayac = 0;
+        var arPlanla = function () {
+          if (arSayac || !yasiyor) return;
+          arSayac = requestAnimationFrame(function () { arSayac = 0; arOrtala(katman); arOrtala(sahneKat); });
+        };
+        var arIzle = new MutationObserver(arPlanla), arNe = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] };
+        arIzle.observe(katman, arNe); arIzle.observe(sahneKat, arNe); arIzle.observe(kok, { attributes: true, attributeFilter: ['data-yer'] });
+        window.addEventListener('resize', arPlanla); arDinleyiciler.push(arPlanla);
+        ctx.oynatici.temizlikler.push(function () {
+          arIzle.disconnect(); window.removeEventListener('resize', arPlanla); cancelAnimationFrame(arSayac);
+          arDinleyiciler = arDinleyiciler.filter(function (f) { return f !== arPlanla; });
+        });
+      }
 
       var ses = new Audio(ctx.yol(b.ses)); ses.preload = 'auto';
+      if (DO.Ses) DO.Ses.kaydet(ses, { tur: 'anlatim' });   // seviye ve "anlatım çalarken mikrofon kapanır" izlemesi (motor/ses.js)
       var duraklar = (b.duraklar || []).map(function (d, i) { return Object.assign({ i: i, bitti: false, puan: 0 }, d); });
       duraklar.forEach(function (d) {
         serit.appendChild(el('b', { style: 'left:' + (d.zaman / b.sure * 100) + '%' }));
@@ -153,12 +269,13 @@
       var sesHazir = false, sesSayac = null, hazirYapildi = false, gorselOran = null, durguCiz = true;
       var hazirlar = {}, bekleBas = 0, hazirIsteSon = -1e9, hazirSonOran = -1, bekleyenOynat = null, bekleyenSaat = null;
       var BEKLEME_SINIRI = 25000, SES_SINIRI = 5000;
-      // Canlı derste öğrenci, daha önce bitirdiği dersi de sınıfla birlikte yeniden yapar
-      if (ctx.onceki && ctx.onceki.tamam) { bitti = true; if (!takipci()) { enUzak = b.sure; duraklar.forEach(function (d) { d.bitti = true; }); } }
+      // Canlı derste öğrenci, daha önce bitirdiği dersi de sınıfla birlikte yeniden yapar. Ekran kurulurken hoca henüz
+      // görülmemiş olabilir (takipci() daha yanlış); canlı oda açıksa duraklar yine açık kalır, yalnız kendi başına derste atlanır.
+      if (ctx.onceki && ctx.onceki.tamam) { bitti = true; if (!takipci() && !(ctx.canli && ctx.canli.acik)) { enUzak = b.sure; duraklar.forEach(function (d) { d.bitti = true; }); } }
 
       function sesAcik() { return O.ayar.anlatim !== false && ctx.sesBende(); }
       /* Kâri parçası: anlatımdan ayrı kısa kayıt, aynı anda tek parça çalar. Kur'ân sesinin hızı değiştirilmez. */
-      var parca = null, parcaSayac = null, parcaNesil = 0, parcaHata = null;
+      var parca = null, parcaSayac = null, parcaNesil = 0, parcaHata = null, sesEngelli = false;
       function parcaDur() {
         parcaNesil++; clearTimeout(parcaSayac);
         if (parca) { parca.onended = null; parca.onerror = null; parca.pause(); parca = null; }
@@ -182,8 +299,18 @@
         if (!sesAcik()) { parcaSayac = setTimeout(son, 900); return; }
         if (!dosya) { hata(); return; }
         var a = new Audio(ctx.yol(dosya)); parca = a;
+        if (typeof DO !== 'undefined' && DO.Ses) DO.Ses.kaydet(a, { tur: 'parca' });
         a.onended = son; a.onerror = hata;
-        try { var p = a.play(); if (p && p.catch) p.catch(hata); } catch (_) { hata(); }
+        // Tarayıcı sesi başlatmaya izin vermezse hata kutusu yerine sahnede "Sesi aç" çıkar; dokunuşla aynı parça yeniden başlar.
+        function reddedildi(h) {
+          if (!gecerli()) return;
+          if (typeof DO !== 'undefined' && DO.Ses && DO.Ses.engelBildir && DO.Ses.engelBildir(h, { id: 'parca', sahne: kok, bende: sesAcik, gecerli: gecerli,
+            tekrar: function () { return parcaCal(dosya, bitince); } })) return;
+          hata();
+        }
+        var p;
+        try { p = a.play(); } catch (e) { p = Promise.reject(e); }
+        if (p && p.then) return p.then(function () { if (gecerli() && typeof DO !== 'undefined' && DO.Ses && DO.Ses.engelKalk) DO.Ses.engelKalk('parca'); }, reddedildi);
       }
       var api = {
         svg: svg, ciz: Ciz, tuval: tuval, yazi: yaziKat, kok: kok, yol: ctx.yol, sesParca: parcaCal,
@@ -241,6 +368,7 @@
         if (!dosya || !yasiyor) { h.bitti = true; return tutamaci; }
         try {
           var a = new Audio(ctx.yol(dosya)); h.a = a;
+          if (DO.Ses) DO.Ses.kaydet(a, { tur: 'sfx' });
           a.loop = !!sec.dongu; a.volume = h.ses; a.muted = !sfxSesli();
           a.onended = function () { if (!a.loop) sfxBitir(h); };
           a.onerror = function () { sfxBitir(h); };
@@ -266,7 +394,7 @@
         var c = b.cumleler.find(function (x) { return t >= x.bas && t <= x.son + 0.25; });
         ctx.altyazi(c && !acik && kok.classList.contains('basladi') && !(sahne && sahne.altyazisiz && sahne.altyazisiz(t)) ? c.m : '');
       }
-      function dur() { oynuyor = false; ses.pause(); kok.classList.remove('oynuyor'); }
+      function dur() { oynuyor = false; sesEngelli = false; ses.pause(); kok.classList.remove('oynuyor'); }
       function basla() {
         if (acik) return;
         if (!hazirMi()) return;                // sahne ve ses hazır olmadan anlatım saati yürümez (ekranda çizili bir şey yokken ders akmaz)
@@ -275,7 +403,38 @@
         oynuyor = true; son = performance.now(); kok.classList.add('oynuyor'); kok.classList.add('basladi');
         ses.muted = !sesAcik();
         if (Math.abs(ses.currentTime - t) > 0.15) { try { ses.currentTime = t; } catch (e) { /* yüklenmedi */ } }
-        var p = ses.play(); if (p && p.catch) p.catch(function () { /* izin yoksa saat yine yürür */ });
+        return anlatimCal();
+      }
+      /* Anlatımı çalar. Tarayıcı izin vermezse ("Sesi aç" gösterilir): canlı derste hoca yürüttüğü için saat durmaz;
+         kendi başına derste ses açılana kadar saat bekler, böylece çocuk anlatımı kaçırmaz. Başka hatalarda saat yine yürür. */
+      function anlatimCal() {
+        var p;
+        try { p = ses.play(); } catch (e) { p = Promise.reject(e); }
+        if (p && p.then) return p.then(function () {
+          sesEngelli = false; if (DO.Ses && DO.Ses.engelKalk) DO.Ses.engelKalk('anlatim');
+        }, anlatimReddedildi);
+        return p;
+      }
+      function anlatimReddedildi(h) {
+        if (!yasiyor || !(oynuyor || sesEngelli) || !DO.Ses || !DO.Ses.engelBildir) return;     // bu arada durduruldu ya da ders kapandı
+        var gosterildi = DO.Ses.engelBildir(h, { id: 'anlatim', sahne: kok, bende: sesAcik,
+          gecerli: function () { return yasiyor && (oynuyor || sesEngelli); }, tekrar: anlatimTekrar });
+        if (gosterildi && h && h.name === 'NotAllowedError' && !(ctx.canliMi && ctx.canliMi())) { if (oynuyor) dur(); sesEngelli = true; }
+      }
+      function anlatimTekrar() {
+        if (!yasiyor) return;
+        if (sesEngelli) {        // kendi başına ders: saat bekliyordu, kaldığı yerden sürer (dokunuşun içinde)
+          sesEngelli = false;
+          if (!acik && t < b.sure && !ctx.oynatici.duraklatildi) return basla();
+          return;
+        }
+        // canlı ders: saat hocayla yürüdü; ses de aynı ana gelip çalmalı, yoksa saat sesin eski yerine sıçrar
+        ses.muted = !sesAcik();
+        if (Math.abs(ses.currentTime - t) > 0.15) { try { ses.currentTime = t; } catch (e) { /* yüklenmedi */ } }
+        // Durak açıkken, ders duraklatılmışken ya da saat durmuşken "Sesi aç" anlatımı başlatmaz; yoksa öğrencide
+        // anlatım durakta durmadan akar. Ses yalnız açılır, hoca devam edince basla() çalar.
+        if (acik || !oynuyor || ctx.oynatici.duraklatildi) return;
+        return anlatimCal();
       }
       function dongu(simdi) {
         if (!yasiyor) return;
@@ -389,8 +548,23 @@
         gorunsun(e);
       }
       function devamDug(p, d, metin, tikla) {
-        var dug = el('button', { class: 'dug ana kd-devam', type: 'button', text: metin || 'Devam et', onclick: tikla || function () { hamle('kapat', { d: d.i }); } });
+        var bas = tikla || function () { hamle('kapat', { d: d.i }); };
+        var dug = el('button', { class: 'dug ana kd-devam', type: 'button', text: metin || 'Devam et', onclick: bas });
         p.appendChild(dug);
+        // Canlı derste öğrenci etkinliği doğru bitirince ayrıca "Devam et"e basmaz: bitiş kendiliğinden Hocamıza gider,
+        // öğrenci "Hocan devam ettirecek" yazısını görür, durağı Hocamız geçer. Düğme gizli kalır; etkinlik onu kapalı
+        // açarsa (ör. kaydırmada doğru yere gelinceye kadar) açıldığı an basılmış sayılır.
+        if (takipci()) {
+          dug.hidden = true;
+          var kapali = false, basildi = false;
+          var otomatik = function () { setTimeout(function () { if (basildi || kapali || !acik || acik.d !== d || d.bitti) return; basildi = true; bas(); }, 0); };
+          try { Object.defineProperty(dug, 'disabled', { configurable: true, get: function () { return kapali; }, set: function (v) { kapali = !!v; if (!kapali) otomatik(); } }); } catch (e) { /* özellik tanımlanamadı: düğme yine çalışır */ }
+          otomatik();
+          return dug;
+        }
+        // Canlı derste Hocamızın ekranı öğrencinin hamlesini aynen oynar; etkinlik bitince Hocamıza ikinci bir
+        // "Devam et" çıkmaz. Durağı şeritteki tek "Devam et" geçer.
+        if (izleyen()) { dug.hidden = true; return dug; }
         gorunsun(dug);
         return dug;
       }
@@ -520,16 +694,17 @@
         var d = acik.d, liste = ogrenciler(), cok = liste.length > 1;
         var s = katman.querySelector('.kd-sinif');
         if (!s) s = katman.appendChild(el('div', { class: 'kd-sinif', role: 'status', 'aria-live': 'polite' }));
-        s.innerHTML = '';
+        s.innerHTML = ''; s.classList.toggle('kd-sinif-tek', liste.length === 1);
         var tamam = liste.filter(function (o) { return sinif[o.id] && sinif[o.id].bitti; }).length;
         s.appendChild(el('div', { class: 'kd-sinif-ust' }, [
-          el('b', { text: liste.length ? (cok ? 'Sınıf ' + tamam + ' / ' + liste.length : (liste[0].ad || 'Öğrenci') + (tamam ? ' bitirdi' : d.hoca && (sinif[liste[0].id] || {}).cevap ? ' cevabını anlatıyor' : ' çalışıyor')) : 'Sınıfta öğrenci yok' }),
-          el('button', { class: 'dug ana kd-sinif-devam', type: 'button', text: tamam === liste.length && liste.length ? 'Devam et' : (cok ? 'Herkes için devam et' : 'Durağı geç'), onclick: function () { clearTimeout(otoSayac); kontrol('devam', { d: d.i }); } })
+          el('b', { text: liste.length ? (cok ? 'Sınıf ' + tamam + ' / ' + liste.length : (liste[0].ad || 'Öğrenci') + (tamam ? ' bitirdi' : d.hoca && (sinif[liste[0].id] || {}).cevap ? ' cevabını anlatıyor' : d.tur === 'sira' ? ' söylüyor' : ' çalışıyor')) : 'Sınıfta öğrenci yok' }),
+          // Sıra durağında çocuk yüksek sesle söyler, bitirdiği kaydedilmez: düğme baştan "Söyledi · Devam et" der.
+          el('button', { class: 'dug ana kd-sinif-devam', type: 'button', text: d.tur === 'sira' ? 'Söyledi · Devam et' : tamam === liste.length && liste.length ? 'Devam et' : (cok ? 'Herkes için devam et' : 'Durağı geç'), onclick: function () { clearTimeout(otoSayac); kontrol('devam', { d: d.i }); } })
         ]));
         var satirlar = el('div', { class: 'kd-sinif-liste' });
         liste.forEach(function (o) {
           var x = sinif[o.id] || {}, durum = x.bitti ? 'bitti' : x.cevap && d.hoca ? 'cevap' : x.hamle ? 'calisiyor' : 'bekliyor';
-          var yazi = x.hoca ? '✓ ' + x.hoca : x.son || (durum === 'bekliyor' ? 'Düşünüyor…' : 'Çalışıyor…');
+          var yazi = x.hoca ? '✓ ' + x.hoca : x.son || (durum === 'bekliyor' ? (d.tur === 'sira' ? 'Söylüyor…' : 'Düşünüyor…') : 'Çalışıyor…');
           var kart = el('div', { class: 'kd-kisi ' + durum }, [
             el('span', { class: 'kd-kisi-harf', text: String(o.ad || '?').slice(0, 1).toLocaleUpperCase('tr') }),
             el('span', { class: 'kd-kisi-govde' }, [el('b', { text: o.ad || 'Öğrenci' }), el('span', { text: yazi + (x.ipucu ? ' · ipucu aldı' : '') })])
@@ -550,8 +725,11 @@
           });
         }
       }
+      // Durağı Hocamız geçer (23 Kasım 2026, Uğur: "hoca devam et dediği an devam etsin"). Öğrencilerin hepsi bitirince
+      // şeritteki düğme "Devam et" olur; ders kendiliğinden ilerlemez.
       function otoDevam() {
         clearTimeout(otoSayac);
+        if (!OTO_DEVAM) return;
         if (!izleyen() || !acik) return;
         var liste = ogrenciler(), d = acik.d;
         if (d.tur === 'sira') return;       // söyleyeni hoca dinler; yalnız hoca devam ettirir
@@ -801,6 +979,23 @@
       });
 
       function titret(e) { if (!e) return; e.classList.remove('sars'); void e.offsetWidth; e.classList.add('sars'); }
+      /* Yanlış cevap seçilen şıkkın, resmin, kartın ya da harfin kendisinde kırmızı yanar, sonra söner; doğru cevabın yeşili gibi
+         (30 Kasım 2026, Uğur: "yanlış olunca kırmızı yanabilir", yalnız alttaki yazı fark edilmiyordu). */
+      function yanlisYak() {
+        Array.prototype.forEach.call(arguments, function (e) {
+          if (!e || !e.classList) return;
+          clearTimeout(e._yanlisSayac); e.classList.remove('yanlis-yak'); void e.offsetWidth; e.classList.add('yanlis-yak');
+          e._yanlisSayac = setTimeout(function () { e.classList.remove('yanlis-yak'); }, 1600);
+        });
+      }
+      // Okuma duraklarının durum satırı yanlışta kırmızı yazılır; satıra başka bir yazı gelince eski hâline döner
+      function durumYanlis(e, metin) {
+        e.textContent = metin; e.classList.add('y'); e._yMetin = metin;
+        if (!e._yGozcu && window.MutationObserver) {
+          e._yGozcu = new MutationObserver(function () { if (e.textContent !== e._yMetin) e.classList.remove('y'); });
+          e._yGozcu.observe(e, { childList: true, characterData: true, subtree: true });
+        }
+      }
       /* Tut ve sürükle: parmakla ya da fareyle. Sahne ölçeklendiği için hayalet sahnenin içinde, sahne
          koordinatında taşınır. Bırakılan yerdeki hedef bulunur; sürüklemeden dokunulursa birak(null). */
       var seciliSurukle = null, surukleTikEngel = null;
@@ -987,6 +1182,7 @@
             // Sahne seçilen şıkkı gösterebilir (ör. terazinin kefesine konan şey); ilk sorunun şıkkı bildirilir
             if (!x.a && sahne && sahne.durak) sahne.durak(d.id, 'sec', x.i);
             if (o.geri) {
+              yanlisYak(kartlar.querySelector('.kd-kart[data-i="' + x.i + '"]'));
               geri(p, false, o.geri); son = null;
               if (dug) { dug.remove(); dug = null; }
               if (!kk.tekrar) DO.efekt.yanlis();
@@ -1097,7 +1293,7 @@
             if (kk.yerel) ctx.cevap({ oge: 'durak-' + d.id + '-' + v.i, ad: d.soru, yanit: v.a, dogru: dogru, dogruYanit: d.adimlar[v.i], puan: 0, max: 0, deneme: acik.deneme, etkilesim: 'sequencing' });
             if (!kk.tekrar) (dogru ? DO.efekt.dogru : DO.efekt.yanlis)();
             if (!dogru) {
-              titret(li); geri(p, false, d.yanlis || 'Bu adım burada değil. Bir daha düşün.');
+              titret(li); yanlisYak(li, im && im.e); geri(p, false, d.yanlis || 'Bu adım burada değil. Bir daha düşün.');
               if (im) kaydir_(im.e, dusen ? dusen.x : null, dusen ? dusen.y : null, im.c.x, im.c.y, kk.tekrar);
               return;
             }
@@ -1167,7 +1363,7 @@
             olc(d, dogru, hepsi ? x.v : null);
             if (kk.yerel) ctx.cevap({ oge: 'durak-' + d.id + '-' + v.id, ad: v.soru, yanit: secenekMetni(o), dogru: dogru, dogruYanit: secenekMetni(v.secenekler[v.dogru]), puan: 0, max: 0, deneme: acik.deneme });
             if (!kk.tekrar) (dogru ? DO.efekt.dogru : DO.efekt.yanlis)();
-            soru.querySelectorAll('.secenek').forEach(function (c) { var bu = +c.dataset.i === x.i; c.classList.toggle('secili', bu); c.classList.toggle('yanlis', bu && !dogru); });
+            soru.querySelectorAll('.secenek').forEach(function (c) { var bu = +c.dataset.i === x.i; c.classList.toggle('secili', bu); c.classList.toggle('yanlis', bu && !dogru); if (bu && !dogru) yanlisYak(c); });
             geri(soru, dogru, dogru ? v.aciklama : (o && o.geri) || d.yanlis || 'Sahneye bir daha bak.');
             if (!dogru) return;
             soru.querySelectorAll('.secenek').forEach(function (c) { c.disabled = true; });
@@ -1224,7 +1420,7 @@
             olc(d, dogru);
             if (kk.yerel) ctx.cevap({ oge: 'durak-' + d.id + '-' + sol, ad: s.a, yanit: d.ciftler[x.sag].b, dogru: dogru, dogruYanit: s.b, puan: 0, max: 0, deneme: acik.deneme, etkilesim: 'matching' });
             if (!kk.tekrar) (dogru ? DO.efekt.dogru : DO.efekt.yanlis)();
-            if (!dogru) { titret(ae); geri(p, false, d.yanlis || 'Bir daha düşün.'); return; }
+            if (!dogru) { titret(ae); yanlisYak(ae, c.querySelector('[data-i="' + x.sag + '"]')); geri(p, false, d.yanlis || 'Bir daha düşün.'); return; }
             bitenler[sol] = 1;
             var ce = c.querySelector('[data-i="' + x.sag + '"]');
             ae.classList.add('doldu'); ae.querySelector('.kd-canli-cevap').classList.remove('gizli'); ce.disabled = true; ce.classList.add('doldu');
@@ -1261,15 +1457,14 @@
           var sallaDug = el('button', { class: 'dug ana', type: 'button', text: d.dugme, onclick: sallaIste });
           var dizDug = el('button', { class: 'dug ikincil', type: 'button', text: d.ikinciDugme, hidden: true, onclick: function () { hamle('dizbasla', {}); } });
           var toplaDug = el('button', { class: 'dug ikincil kd-topla', type: 'button', text: d.toplaDugme || 'Taşları torbaya koy', hidden: true, onclick: function () { hamle('topla', {}); } });
-          var dokunDug = el('button', { class: 'dug ikincil kd-dokunarak', type: 'button', text: 'Dokunarak salla', hidden: true, onclick: sallaIste });
+          // Bilgisayarda fareyle sallamak zor: torba hazırken düğme de hep görünür (30 Kasım 2026, Uğur: "birde tuş ekleyebiliriz")
+          var dokunDug = el('button', { class: 'dug ana kd-dokunarak', type: 'button', text: d.dugme || 'Torbayı salla', hidden: true, onclick: sallaIste });
           if (tut) { dugmeler.appendChild(dokunDug); dugmeler.appendChild(toplaDug); durum.textContent = d.tutYazi || 'Torbayı tut ve salla.'; } else dugmeler.appendChild(sallaDug);
           dugmeler.appendChild(dizDug); p.appendChild(durum); p.appendChild(dugmeler);
-          // Yedek yol: azaltılmış harekette hemen, değilse ~8 sn sallanamazsa "Dokunarak salla" çıkar
+          // Torba hazırken düğme görünür; torba sallanırken ya da taşlar dışarıdayken gizlenir
           function yedekBekle() {
-            clearTimeout(yedekSayac); dokunDug.hidden = true;
-            if (!tut || !torbada || dizmede) return;
-            if (api.azHareket) { dokunDug.hidden = false; return; }
-            yedekSayac = setTimeout(function () { if (silahli() && acik && acik.d === d) dokunDug.hidden = false; }, 8000);
+            clearTimeout(yedekSayac);
+            dokunDug.hidden = !(tut && torbada && !dizmede);
           }
           /* Torbayı tut: sahne parmağı izler ('tut'), ters yönlü hareketler sayılır, 5 ters hareket torbayı sallar */
           function torbaTut() {
@@ -1396,7 +1591,7 @@
           ctx.eylemTanimla('tas', function (x, kk) {
             var e = taslar[x.no]; if (!e || e.disabled) return;
             if (x.no !== siradaki) {
-              e.classList.remove('sars'); void e.offsetWidth; e.classList.add('sars');
+              e.classList.remove('sars'); void e.offsetWidth; e.classList.add('sars'); yanlisYak(e);
               geri(p, false, 'Şimdi ' + siradaki + ' numaralı taşı bul.');
               if (!kk.tekrar) DO.efekt.yanlis();
               return;
@@ -1485,7 +1680,7 @@
             if (kk.yerel) ctx.cevap({ oge: 'durak-' + d.id + '-s', ad: d.soru, yanit: m, dogru: dogru, dogruYanit: secenekMetni(d.secenekler[d.dogru]), puan: 0, max: 0, deneme: secDeneme, etkilesim: 'choice' });
             var kart = Array.from(kartlar.querySelectorAll('.kd-kart')).find(function (c) { return +c.dataset.i === x.i; });
             if (!dogru) {
-              if (kart) { kart.classList.add('yanlis'); titret(kart); }
+              if (kart) { kart.classList.add('yanlis'); titret(kart); yanlisYak(kart); }
               geri(p, false, (d.geri && d.geri[x.i]) || d.yanlis || 'Bir daha düşün.');
               if (!kk.tekrar) DO.efekt.yanlis();
               return;
@@ -1508,12 +1703,9 @@
           el('span', { class: 'kd-sira-ikon', 'aria-hidden': 'true', text: '🎙️' }),
           el('span', { text: canli && !hoca ? 'Yüksek sesle söyle, hocan dinliyor.' : hoca && canli ? 'Çocuk söylüyor, dinle.' : 'Yüksek sesle söyle.' })
         ]));
-        if (canli && !hoca) return;
-        if (canli) {
-          var kutu = el('div', { class: 'kd-hoca kd-okuma-hoca kd-sira-hoca' });
-          kutu.appendChild(el('button', { class: 'dug ana kd-devam', type: 'button', text: 'Söyledi · Devam et', onclick: function () { clearTimeout(otoSayac); kontrol('devam', { d: d.i }); } }));
-          p.appendChild(kutu); gorunsun(kutu);
-        } else devamDug(p, d, 'Söyledim · Devam');
+        // Canlı derste panelde düğme yoktur: Hocamızın tek düğmesi sınıf şeridindeki "Söyledi · Devam et"tir (29 Kasım 2026, Uğur: "1 tane olması yeterli").
+        if (canli) return;
+        devamDug(p, d, 'Söyledim · Devam');
       };
 
       /* Okuma durağı: harfler sahnenin üstünde sağdan sola dizilir, panelde yalnız söz ve düğmeler durur.
@@ -1525,13 +1717,26 @@
         var hepsi = d.parcalar.map(function (x, i) { return i; }), adim = d.adim || 1;
         var liste = karis(d.sira || hepsi, 'oku'), tahta = k === 'av' ? karis(d.tahta, 'tahta') : null;
         var goster = k === 'kulak' ? karis(hepsi, 'kart') : k === 'av' ? tahta : k === 'nokta' ? [] : liste;
-        var satir = el('div', { class: 'kd-okuma-satir kip-' + k + (d.boyut ? ' boy-' + d.boyut : ''), dir: 'rtl', lang: 'ar', style: 'top:' + (d.y || 400) + 'px' });
+        // Sahne harflerin levhasını kendisi çizer: okumaY verirse satır levhanın ortasına oturur, yoksa durağın y'si
+        var satirY = sahne && sahne.okumaY != null ? sahne.okumaY : (d.y || 400);
+        var satir = el('div', { class: 'kd-okuma-satir kip-' + k + (d.boyut ? ' boy-' + d.boyut : ''), dir: 'rtl', lang: 'ar', style: 'top:' + satirY + 'px' });
         var harfler = goster.map(function (pi, n) {
           return satir.appendChild(el('button', { class: 'kd-harf', type: 'button', 'aria-label': d.parcalar[pi].ad, disabled: k !== 'kulak' || null, text: d.parcalar[pi].m,
             onclick: function () { if (bitti_) return; if (k === 'kulak') hamle('kulak', { i: pi, h: liste[sira] }); else if (k === 'av') hamle('avla', { n: n, r: sira }); } }));
         });
         if (k === 'av') { satir.classList.add('kip-kulak'); harfler.forEach(function (h) { h.disabled = false; }); }
         sahneKat.appendChild(satir);
+        // Harf satırları dengeli dizilir: 7 harf 6+1 değil 4+3, 13 harf 6+6+1 değil 5+5+3 (2 Aralık 2026, tek başına alt satıra düşen harf)
+        (function dengele(deneme) {
+          var ilk = harfler[0], n = harfler.length; if (!ilk || n < 2 || !satir.isConnected) return;
+          var w = ilk.offsetWidth, bosluk = parseFloat(getComputedStyle(satir).columnGap) || 0, en = satir.clientWidth || 1100;
+          // Durak açılırken satır henüz ölçülemeyebilir: birkaç kare sonra yeniden denenir
+          if (!w) { if ((deneme || 0) < 20 && window.requestAnimationFrame) requestAnimationFrame(function () { dengele((deneme || 0) + 1); }); return; }
+          var sigan = Math.max(1, Math.floor((en + bosluk) / (w + bosluk))), satirSay = Math.ceil(n / sigan);
+          if (satirSay < 2) return;
+          var tane = Math.ceil(n / satirSay);
+          satir.style.width = (tane * (w + bosluk) - bosluk + 2) + 'px';
+        })(0);
         var durum = el('p', { class: 'kd-durum' }), dugmeler = el('div', { class: 'kd-okuma-dug' });
         p.appendChild(durum); p.appendChild(dugmeler);
         function isaretle() {
@@ -1575,6 +1780,7 @@
           kutu.appendChild(el('button', { class: 'dug ikincil', type: 'button', text: hoca && canli ? 'Bir daha' : 'Bir daha dinle', onclick: function () { kontrol('okunan', { d: d.i, i: sira, s: 0 }); } }));
           kutu.appendChild(el('button', { class: 'dug ana', type: 'button', text: canli ? 'Söyledi · Devam' : 'Söyledim', onclick: function () { kontrol('soyledi', { d: d.i, i: sira }); } }));
           if (canli) dugmeler.appendChild(kutu);
+          gorunsun(kutu);
         }
         ctx.eylemTanimla('soyledi', function (v, kk) {
           if (v.d !== d.i || v.i !== sira || bitti_) return;
@@ -1592,6 +1798,7 @@
           kutu.appendChild(el('button', { class: 'dug ikincil', type: 'button', text: hoca ? 'Bir daha' : 'Hâfızı dinle', onclick: function () { kontrol('okunan', { d: d.i, i: sira, s: 0 }); } }));
           kutu.appendChild(el('button', { class: 'dug ana', type: 'button', text: hoca ? 'Tamam' : 'Okudum', onclick: function () { kontrol('okunan', { d: d.i, i: sira, s: 1 }); } }));
           if (canli) dugmeler.appendChild(kutu);
+          gorunsun(kutu);
         }
         function kulak(yeni) {
           var o = d.parcalar[liste[sira]];
@@ -1612,7 +1819,7 @@
           if (!h || h.classList.contains('bulundu')) return;
           acik.deneme++;
           if (!kk.tekrar) (dogru ? DO.efekt.dogru : DO.efekt.yanlis)();
-          if (!dogru) { h.classList.add('yanlis'); setTimeout(function () { h.classList.remove('yanlis'); }, 500); durum.textContent = (d.parcalar[tahta[v.n]] || {}).ad + ' değil. ' + o.ad + ' harfini bul.'; return; }
+          if (!dogru) { yanlisYak(h); durumYanlis(durum, (d.parcalar[tahta[v.n]] || {}).ad + ' değil. ' + o.ad + ' harfini bul.'); return; }
           h.classList.add('bulundu');
           if (avKalan()) { durum.textContent = o.ad + ': ' + avKalan() + ' tane kaldı.'; return; }
           if (kk.yerel) ctx.cevap({ oge: 'durak-' + d.id + '-' + sira, ad: o.ad, yanit: 'Hepsini buldu', dogru: acik.deneme <= harfler.filter(function (x, n) { return tahta[n] === liste[sira]; }).length, puan: 0, max: 0, deneme: acik.deneme, etkilesim: 'choice' });
@@ -1626,7 +1833,7 @@
           var o = d.parcalar[liste[sira]];
           isaretle(); durum.textContent = d.dinleMetin || 'Dinle ve seç.'; dugmeler.innerHTML = '';
           if (!izleyen()) {
-            d.kumeler.forEach(function (m, i) { dugmeler.appendChild(el('button', { class: 'dug ana', type: 'button', text: m, onclick: function () { hamle('kumele', { i: i, s: sira }); } })); });
+            d.kumeler.forEach(function (m, i) { dugmeler.appendChild(el('button', { class: 'dug ana', type: 'button', 'data-kume': i, text: m, onclick: function () { hamle('kumele', { i: i, s: sira }); } })); });
             dugmeler.appendChild(el('button', { class: 'dug ikincil', type: 'button', text: 'Bir daha dinle', onclick: function () { parcaCal(d.parcalar[liste[sira]].dinle); } }));
           }
           parcaCal(o.dinle);
@@ -1637,7 +1844,7 @@
           acik.deneme++;
           if (kk.yerel) ctx.cevap({ oge: 'durak-' + d.id + '-' + sira, ad: o.ad, yanit: d.kumeler[v.i], dogru: dogru, dogruYanit: d.kumeler[o.kume], puan: 0, max: 0, deneme: acik.deneme, etkilesim: 'choice' });
           if (!kk.tekrar) (dogru ? DO.efekt.dogru : DO.efekt.yanlis)();
-          if (!dogru) { durum.textContent = d.yanlis || 'Bir daha dinle.'; if (!kk.tekrar) parcaCal(o.dinle); return; }
+          if (!dogru) { yanlisYak(dugmeler.querySelector('[data-kume="' + v.i + '"]')); durumYanlis(durum, d.yanlis || 'Bir daha dinle.'); if (!kk.tekrar) parcaCal(o.dinle); return; }
           sira++; acik.deneme = 0;
           if (sira >= liste.length) { bitir_(); return; }
           okumaSayac = setTimeout(ayirTur, 500);
@@ -1657,18 +1864,21 @@
           if (o.nokta[1] === 0) { durum.textContent = o.ad + ': bu harfte nokta yok.'; dugmeler.appendChild(el('button', { class: 'dug ana', type: 'button', text: 'Noktası yok', onclick: function () { hamle('noktala', { z: 'yok', s: sira }); } })); }
         }
         ctx.eylemTanimla('noktala', function (v, kk) {
-          if (bitti_ || v.s !== sira || !nkKok) return;
+          // Son harf kurulduktan sonra gelen dokunuş (ör. ekranda kalmış "Noktası yok") yok sayılır
+          if (bitti_ || v.s !== sira || !nkKok || sira >= liste.length || !d.parcalar[liste[sira]]) return;
           var o = d.parcalar[liste[sira]], dogru = v.z === (o.nokta[1] ? o.nokta[0] : 'yok');
           acik.deneme++;
           if (!dogru) {
             if (!kk.tekrar) DO.efekt.yanlis();
-            durum.textContent = d.yanlis || 'Oraya değil. Bir daha bak.'; nkKok.classList.add('titre'); setTimeout(function () { if (nkKok) nkKok.classList.remove('titre'); }, 400); return;
+            durumYanlis(durum, d.yanlis || 'Oraya değil. Bir daha bak.'); yanlisYak(nkKok.querySelector('.kd-nk-yer.' + v.z) || dugmeler.querySelector('.dug')); nkKok.classList.add('titre'); setTimeout(function () { if (nkKok) nkKok.classList.remove('titre'); }, 400); return;
           }
           if (v.z !== 'yok') { nkSay++; nkKok.querySelector('.kd-nk-yer.' + v.z).appendChild(el('i')); }
           if (nkSay < o.nokta[1]) { if (!kk.tekrar && DO.efekt.tik) DO.efekt.tik(); durum.textContent = 'Bir nokta daha.'; return; }
           if (kk.yerel) ctx.cevap({ oge: 'durak-' + d.id + '-' + sira, ad: o.ad, yanit: 'Harfi kurdu', dogru: acik.deneme === Math.max(1, o.nokta[1]), puan: 0, max: 0, deneme: acik.deneme, etkilesim: 'performance' });
           if (!kk.tekrar) DO.efekt.dogru();
-          nkKok.innerHTML = ''; nkKok.appendChild(el('span', { class: 'kd-nk-govde tamam', text: o.m }));
+          // kurulan harf gövdenin yerinde kalır: ortalama noktasız gövdenin ölçüsüyle yapılır (data-ar-olcu)
+          nkKok.innerHTML = ''; nkKok.appendChild(el('span', { class: 'kd-nk-govde tamam', text: o.m, 'data-ar-olcu': o.govde }));
+          dugmeler.innerHTML = '';   // "Noktası yok" kurulan harften sonra ekranda kalmaz
           durum.textContent = 'İşte ' + o.ad + '!';
           sira++; acik.deneme = 0;
           parcaCal(o.dinle, function () {
@@ -1695,7 +1905,7 @@
           acik.deneme++;
           if (kk.yerel) ctx.cevap({ oge: 'durak-' + d.id + '-' + sira, ad: o.ad, yanit: d.parcalar[v.i].ad, dogru: dogru, dogruYanit: o.ad, puan: 0, max: 0, deneme: acik.deneme, etkilesim: 'choice' });
           if (!kk.tekrar) (dogru ? DO.efekt.dogru : DO.efekt.yanlis)();
-          if (!dogru) { h.classList.add('yanlis'); setTimeout(function () { h.classList.remove('yanlis'); }, 500); if (!kk.tekrar) kulak(false); durum.textContent = d.yanlis || 'Bir daha dinle.'; return; }
+          if (!dogru) { yanlisYak(h); if (!kk.tekrar) kulak(false); durumYanlis(durum, d.yanlis || 'Bir daha dinle.'); return; }
           h.classList.add('tamam'); parcaDur();
           setTimeout(function () { h.classList.remove('tamam'); }, 900);
           sira++; acik.deneme = 0;
@@ -1756,16 +1966,23 @@
         t = x.t; basla(); ciz();
       });
       ctx.eylemTanimla('durdur', function (x, kk) { if (kk.tekrar) return; t = atlaSon(x.t); durguCiz = true; dur(); ciz(); });
-      /* Hocamız serbestçe sarar, durakta da: ileri atladığı duraklar geçilmiş sayılır, açık durağın gerisine
-         sararsa durak kapanır ve anlatım oraya gelince yeniden açılır. Öğrenci yalnız dinlediği yere kadar sarar. */
+      /* Hocamız serbestçe sarar, durakta da. İleri sarma (10 ↻, sürgü, çubuk) bitmemiş bir durağın üstünden atlamaz:
+         ilk bitmemiş durakta durur ve durak açılır; açık durağın ilerisine sarılmaz, durağı "Durağı geç" geçer.
+         Geri sarınca açık durak kapanır, ilerideki geçilmiş duraklar da yeniden açılır: anlatım oraya gelince
+         durak yine gelir (3 Aralık 2026, Uğur: "10 ↻ durak atlamasın, geçilmiş durak yeniden açılsın").
+         Öğrenci yalnız dinlediği yere kadar sarar. */
       ctx.eylemTanimla('sar', function (x, kk) {
         sfxHepsiniDur();
         var serbest = serbestSar || (kk.kim && kk.kim.rol === 'ogretmen');
         var hedef = atlaSon(sinirla(x.t, 0, serbest ? b.sure : enUzak));
         if (acik && !serbest) return;
-        // Sunum kipi: açık durağın içinden sarınca anlatım kendiliğinden sürer
+        // Sunum kipi: açık durağın içinden geri sarınca anlatım kendiliğinden sürer
         var surdur = !!window.DO_SUNUM && !!acik && !kk.tekrar;
+        if (acik && hedef > acik.d.zaman + 0.05) return;
+        var onde = duraklar.find(function (d) { return !d.bitti && d.zaman > t + 0.05 && d.zaman < hedef - 0.05; });
+        if (onde) hedef = onde.zaman;
         if (acik && !kk.tekrar && hedef <= acik.d.zaman + 0.05) durakBirak(acik.d);
+        if (serbest) duraklar.forEach(function (d) { if (d.bitti && d.zaman > hedef + 0.05) d.bitti = false; });
         if (serbest) duraklar.forEach(function (d) {
           if (d.bitti || d.zaman >= hedef - 0.05) return;
           if (!hoca && !kk.tekrar && !biten[d.id]) durakKaydet(d, { atlandi: 1 });
@@ -1774,8 +1991,10 @@
         if (kk.tekrar) return;
         t = hedef; enUzak = Math.max(enUzak, t); durguCiz = true;   // ders başlamadan sarılınca da sahne o ana çizilir
         try { ses.currentTime = t; } catch (e) { /* yüklenmedi */ }
-        son = performance.now(); ciz();
-        if (surdur && !acik && !oynuyor && t < b.sure) basla();
+        son = performance.now();
+        if (onde && !acik && kok.classList.contains('basladi')) { dur(); ac(onde); }
+        ciz();
+        if (surdur && !onde && !acik && !oynuyor && t < b.sure) basla();
       });
       serit.addEventListener('click', function (e) {
         if (acik && !serbestSar) return;
@@ -1845,6 +2064,7 @@
       kare = requestAnimationFrame(dongu);
       O.temizlikler.push(function () {
         yasiyor = false; cancelAnimationFrame(kare); ses.pause(); ses.src = ''; ctx.altyazi(''); parcaDur(); clearTimeout(okumaSayac); clearTimeout(sesSayac);
+        if (DO.Ses && DO.Ses.engelKalk) { DO.Ses.engelKalk('anlatim'); DO.Ses.engelKalk('parca'); }
         clearTimeout(hareketSayac); if (gozcu) gozcu.disconnect();
         window.removeEventListener('resize', olcuGuncelle);
         tuval.temizle();

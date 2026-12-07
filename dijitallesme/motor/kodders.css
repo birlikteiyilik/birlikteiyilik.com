@@ -11,6 +11,8 @@
 .sahne[data-tur="kodDers"] .hud-alt > * { pointer-events: none; }
 .sahne[data-tur="kodDers"]:has(.kd.bitti) .hud-alt { opacity: 1; pointer-events: none; }
 .sahne[data-tur="kodDers"]:has(.kd.bitti) .hud-alt > * { pointer-events: auto; }
+/* Ders sonunda yalnız geri/ileri kalır; anlatım, altyazı (CC), efekt, söz ve tam ekran düğmeleri gösterilmez. */
+.sahne[data-tur="kodDers"] .hud-orta { display: none; }
 
 /* ——— sahne yazıları ——— */
 .kd-y { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); opacity: 0; white-space: nowrap; color: #fff8e6; font: 700 62px/1.14 'Alegreya', Georgia, serif; text-shadow: 0 2px 16px rgba(8, 14, 40, .6), 0 0 3px rgba(8, 14, 40, .4); will-change: transform, opacity; }
@@ -96,6 +98,8 @@
 .kd-panel .dug.ana { background: var(--kd-kobalt); color: #fff8e6; }
 .kd-panel .dug.ana:disabled { background: #b7ad97; color: #f4ecd9; }
 .kd-devam { align-self: flex-end; }
+/* Motor düğmeyi gizli kurduğunda (Hocamızın ekranı, öğrencinin kendiliğinden basılan düğmesi) .dug'un display kuralı onu açmasın. */
+.kd-devam[hidden] { display: none !important; }
 .kd-ipucu-dug { align-self: flex-start; }
 .kd-ipucu { margin: 0; padding: 8px 14px; border-radius: 8px; background: #fbe8cc; font: 700 19px/1.32 var(--yazi); }
 .kd-not { margin: 0; color: #6f6656; font: 700 17px/1.3 var(--yazi); }
@@ -251,6 +255,12 @@
 .kd-sinif-ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .kd-sinif-ust b { color: var(--kd-kobalt); font: 800 23px/1.2 var(--yazi); }
 .kd-sinif-devam { padding: 10px 18px !important; font: 800 19px/1.1 var(--yazi) !important; background: var(--kd-kobalt) !important; color: #fff8e6 !important; white-space: nowrap; }
+/* Büyük ekran kipinde sahne küçüldükçe (1440 px laptopta 0,68) Hocamızın durak düğmeleri de küçülüyordu (28 px boy, 13 px yazı).
+   Sahne ölçeğinin tersiyle büyütülür: ekranda en az 16 px yazı ve 40 px boy kalır; geniş ekranda eski boyutu korur.
+   Küçük ekran kipi (kompakt-kontrol) zaten CSS pikseliyle çizilir, ona dokunulmaz. */
+.sahne:not(.kompakt-kontrol) .kd .kd-sinif-ust { flex-wrap: wrap; }
+.sahne:not(.kompakt-kontrol) .kd .kd-sinif-devam { min-height: max(44px, calc(40px * var(--sahne-ters-olcek, 1))); padding: 0 max(18px, calc(14px * var(--sahne-ters-olcek, 1))) !important; font-size: max(19px, calc(16px * var(--sahne-ters-olcek, 1))) !important; }
+.sahne:not(.kompakt-kontrol) .kd .kd-okuma-hoca .dug { min-height: max(44px, calc(40px * var(--sahne-ters-olcek, 1))); padding: 0 max(20px, calc(14px * var(--sahne-ters-olcek, 1))); font-size: max(21px, calc(16px * var(--sahne-ters-olcek, 1))); }
 .kd-sinif-liste { display: flex; flex-direction: column; gap: 6px; }
 .kd-kisi { display: grid; grid-template-columns: 36px 1fr; gap: 4px 10px; align-items: center; padding: 7px 9px; border-radius: 10px; background: #fff; border: 2px solid #e2d6b8; }
 .kd-kisi-harf { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: #e8e2d2; color: var(--kd-murekkep); font: 900 17px/1 var(--yazi); }
@@ -417,11 +427,10 @@
 .kd-panel.kd-sira { gap: 8px; padding: 14px 24px 16px; }
 .kd-sira-durum { display: flex; align-items: center; gap: 14px; }
 .kd-sira-ikon { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--kd-altin-acik); font-size: 30px; animation: kdSiraNabiz 1.6s ease-in-out infinite; }
-.kd-sira .kd-hoca { display: flex; }
 @keyframes kdSiraNabiz { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .kd-sira-ikon { animation: none; } }
 .kd-okuma-satir { position: absolute; left: 50%; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 22px; width: 1100px; transform: translate(-50%, -50%); pointer-events: none; }
-.kd-harf { min-width: 150px; padding: 0 22px 12px; border: 3px solid transparent; border-radius: 22px; background: transparent; color: var(--kd-kobalt); font: 400 150px/1.5 'Amiri', 'Traditional Arabic', serif; opacity: .78; transition: transform .2s, opacity .2s, background .2s, border-color .2s; }
+.kd-harf { min-width: 190px; padding: 6px 22px; border: 3px solid transparent; border-radius: 22px; background: transparent; color: var(--kd-kobalt); font: 400 150px/1.5 'Amiri', 'Traditional Arabic', serif; opacity: .78; transition: transform .2s, opacity .2s, background .2s, border-color .2s; }
 .kd-harf:disabled { color: var(--kd-kobalt); }
 .kd-harf.simdi { opacity: 1; background: rgba(243, 213, 132, .55); border-color: var(--kd-altin); transform: scale(1.1); }
 .kd-harf.sen { animation: kdNabiz 1.1s ease-in-out infinite; }
@@ -430,15 +439,15 @@
 .kd-okuma-satir.kip-kulak .kd-harf { opacity: 1; cursor: pointer; background: rgba(255, 250, 240, .75); border-color: var(--kd-altin); }
 .kd-okuma-satir.kip-kulak .kd-harf:hover { transform: translateY(-3px); }
 .kd-harf.yanlis { background: rgba(216, 69, 43, .22); border-color: var(--kd-mercan, #d8452b); }
-.kd-okuma-satir.boy-orta { width: 880px; gap: 4px 14px; justify-content: flex-start; }
-.kd-okuma-satir.boy-orta .kd-harf { min-width: 128px; font-size: 104px; line-height: 1.45; padding: 0 12px 6px; }
+.kd-okuma-satir.boy-orta { width: 880px; gap: 4px 14px; --kd-hucre: 128px; }
+.kd-okuma-satir.boy-orta .kd-harf { min-width: 128px; font-size: 104px; line-height: 1.45; padding: 3px 12px; }
 .kd-okuma-satir.boy-ayet { width: 1240px; }
-.kd-okuma-satir.boy-ayet .kd-harf { font-size: 92px; line-height: 1.75; padding: 0 30px 10px; }
+.kd-okuma-satir.boy-ayet .kd-harf { font-size: 92px; line-height: 1.75; padding: 5px 30px; }
 .kd-panel.kd-ar .kd-kart { align-items: center; }
 .kd-panel.kd-ar .kd-kartlar, .kd-panel.kd-ar .cipler { direction: rtl; }
 .kd-panel.kd-ar .kd-kartlar { display: flex; gap: 10px; }
 .kd-panel.kd-ar .kd-kart { flex: 1 1 0; min-width: 0; }
-.kd-panel.kd-ar .kd-kartlar:not(.resimli) .kd-kart { align-items: center; padding: 0 10px 8px; text-align: center; font: 400 74px/1.45 'Amiri', serif; color: var(--kd-kobalt); }
+.kd-panel.kd-ar .kd-kartlar:not(.resimli) .kd-kart { align-items: center; justify-content: center; padding: 4px 10px; text-align: center; font: 400 74px/1.45 'Amiri', serif; color: var(--kd-kobalt); }
 .kd-panel.kd-ar .cip { min-width: 96px; font: 400 54px/1.3 'Amiri', serif; color: var(--kd-kobalt); }
 .kd-sahne-kat.kd-ar .kd-yuva { min-width: 150px; min-height: 150px; display: flex; align-items: center; justify-content: center; font: 400 96px/1.2 'Amiri', serif; color: var(--kd-kobalt); }
 .kd-sahne-kat.kd-ar .kd-yuva.bos { font: 800 54px/1 var(--yazi); }
@@ -453,13 +462,17 @@
 .kd-nk-yer:hover { background: rgba(243, 213, 132, .55); }
 .kd-nk-yer.ust { top: 8px; }
 .kd-nk-yer.alt { bottom: 4px; }
-.kd-nk-yer.ic { top: 57%; width: 104px; height: 78px; margin-left: -30px; }
+.kd-nk-yer.ic { top: 57%; width: 104px; height: 78px; margin-left: -30px; translate: var(--ar-govde-x, 0px) var(--ar-govde-y, 0px); }   /* gövde ortalanınca çanağın içinde kalır */
 .kd-nk-yer i { width: 26px; height: 26px; background: var(--kd-kobalt); transform: rotate(45deg); }
-.kd-okuma-satir.boy-kucuk { width: 1020px; gap: 0 4px; justify-content: flex-start; }
-.kd-okuma-satir.boy-kucuk .kd-harf { min-width: 92px; font-size: 66px; line-height: 1.5; padding: 0 6px 2px; border-width: 2px; }
+.kd-okuma-satir.boy-kucuk { width: 1020px; gap: 0 4px; --kd-hucre: 92px; }
+.kd-okuma-satir.boy-kucuk .kd-harf { min-width: 92px; font-size: 66px; line-height: 1.5; padding: 1px 6px; border-width: 2px; }
 .kd-panel.kd-ar .secenek, .kd-panel.kd-ar .kd-canli-cevap { font: 400 58px/1.3 'Amiri', serif; color: var(--kd-kobalt); direction: rtl; }
-.kd-okuma-satir.boy-orta .kd-harf { width: 128px; min-width: 0; padding: 0 0 6px; }
-.kd-okuma-satir.boy-kucuk .kd-harf { width: 92px; min-width: 0; padding: 0 0 2px; font-size: 62px; }
+.kd-okuma-satir.boy-orta .kd-harf { width: 128px; min-width: 0; padding: 3px 0; }
+.kd-okuma-satir.boy-kucuk .kd-harf { width: 92px; min-width: 0; padding: 1px 0; font-size: 62px; }
+/* Çok harfli satır (orta, küçük) eşit hücreli ızgaradır: sağdan başlar, ızgara levhada ortalanır; yarım kalan son sıra sağa yaslanır. */
+.kd-okuma-satir:is(.boy-orta, .boy-kucuk) { display: grid; grid-template-columns: repeat(auto-fit, var(--kd-hucre)); justify-content: center; }
+/* Arapça harf kutusunun tam ortasında: motor yazıyı sarar, mürekkebinin ortasına göre kaydırır (bloklar-kodders.js arOrtala). */
+kd-yazi { display: inline-block; pointer-events: none; }
 .kd-panel.kd-eslestir.kd-ar { padding: 14px 26px 16px; border-radius: 16px; background: rgba(251, 242, 221, .96); color: var(--kd-murekkep); }
 .kd-panel.kd-eslestir.kd-ar h3 { color: var(--kd-kobalt); text-shadow: none; }
 .kd-panel.kd-eslestir.kd-ar .kd-canli span { color: var(--kd-kobalt); text-shadow: none; }
@@ -490,8 +503,12 @@
 .sahne.kompakt-kontrol .kd .kd-panel .kd-olmasa-sol { width: auto; }
 .sahne.kompakt-kontrol .kd .kd-panel .kd-cikar-alan { min-height: 44px; font-size: 16px; }
 .sahne.kompakt-kontrol .kd .kd-panel .kd-dugmeler { flex-wrap: wrap; }
+/* Küçük ekranda okuma durağının düğmeleri (hocanın Bir daha ve Tamam ı, çocuğun Okudum u) tepsi kaydırılsa da altta görünür kalır. */
+.sahne.kompakt-kontrol .kd .kd-panel.kd-okuma > .kd-okuma-dug { position: sticky; bottom: 0; z-index: 3; padding: 6px 0 2px; background: linear-gradient(to bottom, rgba(251, 242, 221, 0), #fbf2dd 22%); }
 .sahne.kompakt-kontrol .kd .kd-ses-hata { left: 0; top: 0; width: var(--kontrol-genislik); transform: scale(var(--sahne-ters-olcek)); transform-origin: left top; font-size: 16px; }
 .sahne.kompakt-kontrol .kd .kd-harf { min-width: calc(44px * var(--sahne-ters-olcek) / .55); min-height: calc(44px * var(--sahne-ters-olcek) / .55); }
+.sahne.kompakt-kontrol .kd .kd-okuma-satir.boy-orta { --kd-hucre: max(128px, calc(44px * var(--sahne-ters-olcek) / .55)); }
+.sahne.kompakt-kontrol .kd .kd-okuma-satir.boy-kucuk { --kd-hucre: max(92px, calc(44px * var(--sahne-ters-olcek) / .55)); }
 
 .sahne.kompakt-kontrol .kd .kd-esles-a,
 .sahne.kompakt-kontrol .kd .kd-esles.uc .kd-esles-a { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
@@ -500,7 +517,11 @@
 .sahne.kompakt-kontrol .kd .kd-canli-cevap { min-height: 0; margin-top: 2px; font-size: 14px; text-shadow: none; color: #17307f; }
 .sahne.kompakt-kontrol .kd .kd-panel .kd-canli img { height: 52px; }
 .sahne.kompakt-kontrol .kd .kd-panel :is(h3,h4,.kd-canli span) { color: #17307f; text-shadow: none; }
-.sahne.kompakt-kontrol .kd .kd-panel.kd-ar .kd-esles .secenek { font: 400 32px/1.3 'Amiri', serif; }
+.sahne.kompakt-kontrol .kd .kd-panel.kd-ar .kd-esles .secenek { font: 400 40px/1.3 'Amiri', serif; }
+/* Küçük ekranda da Arapça şıklar okunur boyda kalır; yukarıdaki 16 px düğme yazısı Arapça harfe uygulanmaz. */
+.sahne.kompakt-kontrol .kd .kd-panel.kd-ar .kd-kartlar:not(.resimli) .kd-kart { min-height: 72px; padding: 2px 8px; font: 400 48px/1.45 'Amiri', serif; color: var(--kd-kobalt); }
+.sahne.kompakt-kontrol .kd .kd-panel.kd-ar .cip { min-width: 64px; padding: 4px 12px; font: 400 40px/1.3 'Amiri', serif; color: var(--kd-kobalt); }
+.sahne.kompakt-kontrol .kd .kd-panel.kd-ar .kd-canli-cevap { font: 400 32px/1.3 'Amiri', serif; }
 .sahne.kompakt-kontrol .kd .kd-sinif { position: relative; inset: auto; width: 100%; height: auto; max-height: none; }
 
 .sahne.kompakt-kontrol .kd .kd-bar { left: 0; right: auto; bottom: 0; width: var(--kontrol-genislik); height: 48px; transform: scale(var(--sahne-ters-olcek)); transform-origin: left bottom; }
@@ -532,6 +553,7 @@
 .sahne.kompakt-kontrol.alt-tepsi.tam-bol .kd .kd-panel.kd-eslestir .kd-canli img { width: auto; height: clamp(48px, calc(var(--tam-sahne) * .32), 220px); max-width: 100%; margin: 0 auto; }
 .sahne.kompakt-kontrol.alt-tepsi.tam-bol .kd .kd-panel.kd-eslestir .kd-canli span { color: #fff8e6; font-size: 17px; text-shadow: 0 2px 8px rgba(8, 14, 40, .9); }
 .sahne.kompakt-kontrol.alt-tepsi.tam-bol .kd .kd-panel.kd-eslestir .kd-canli-cevap { color: #f3d584; font-size: 14px; text-shadow: 0 2px 8px rgba(8, 14, 40, .9); }
+.sahne.kompakt-kontrol.alt-tepsi.tam-bol .kd .kd-panel.kd-eslestir.kd-ar .kd-canli-cevap { font: 400 32px/1.2 'Amiri', serif; }
 /* defter */
 .sahne.kompakt-kontrol.alt-tepsi.tam-bol .kd .kd-panel.kd-duzen-defter > .kd-etiket { position: absolute; left: calc(var(--kontrol-genislik) * .19); top: calc(var(--kontrol-yukseklik) * .13); }
 .sahne.kompakt-kontrol.alt-tepsi.tam-bol .kd .kd-panel.kd-duzen-defter > h3 { position: absolute; left: calc(var(--kontrol-genislik) * .19); top: calc(var(--kontrol-yukseklik) * .13 + 34px); width: calc(var(--kontrol-genislik) * .26); font-size: 18px; line-height: 1.35; }
@@ -609,3 +631,93 @@
 .kd[data-ince] .kd-olmasa .kd-soru .secenek { padding: 6px 12px; font-size: 18px; }
 .kd[data-ince] .kd-olmasa .kd-etiket { display: none; }
 .kd[data-ince] .kd-dizme .kd-durum { font-size: 20px; }
+
+/* ——— 30 Kasım 2026 (Uğur): görünürlük düzeltmeleri ——— */
+/* Defter, eşleştirme ve ortadaki kartta tepsi yok: Hocamızın şeridi sahnenin üstünde yüzmez, şıkları örtmez;
+   alt köşede tek satır olur ("bunlar bence altta olmalı genelinde olduğu gibi"). */
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif { top: auto; bottom: 14px; right: 14px; width: auto; max-width: 62%; max-height: 34%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px 8px 16px; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif-ust { display: contents; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif-ust b { order: 1; font-size: 20px; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif-liste { order: 2; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif-devam { order: 3; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-kisi { grid-template-columns: 30px auto; gap: 0 8px; padding: 4px 12px 4px 5px; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-kisi-harf { width: 30px; height: 30px; font-size: 15px; }
+
+/* Yanlış cevap şıkkın, kartın, resmin ya da harfin kendisinde kırmızı yanar (yanlisYak, 1,6 sn); kalıcı "yanlış" izi de belirgin kırmızıdır.
+   Doğru cevabın yeşili gibi göze çarpar ("yanlış olunca kırmızı yanabilir"). */
+.kd .yanlis-yak { animation: kdYanlisYak 1.6s ease-out; }
+@keyframes kdYanlisYak { 0%, 55% { box-shadow: 0 0 0 5px #d92d2d, 0 0 30px rgba(217, 45, 45, .65); } 100% { box-shadow: 0 0 0 0 rgba(217, 45, 45, 0); } }
+.kd :is(.kd-kart, .secenek, .cip, .dug, .kd-harf, .kd-tas, .kd-nk-yer).yanlis-yak { background: #ffe1e1 !important; border-color: #d92d2d !important; color: #8f1717 !important; }
+.kd .kd-canli.yanlis-yak { animation: none; }
+.kd .kd-canli.yanlis-yak img { border-radius: 50%; animation: kdYanlisYak 1.6s ease-out; }
+.kd .kd-canli-img.yanlis-yak { animation: none; filter: drop-shadow(0 0 6px #d92d2d) drop-shadow(0 0 18px rgba(217, 45, 45, .8)); transition: filter .6s ease-out .9s; }
+.kd .kd-yuva.yanlis-yak { border-color: #d92d2d !important; background: rgba(255, 225, 225, .5) !important; }
+.kd-kart.yanlis { border-color: #d92d2d; box-shadow: 0 0 0 3px rgba(217, 45, 45, .45); background: #ffe8e8; color: #7d1414; }
+.kd-panel .secenek.yanlis { outline: 3px solid #d92d2d; background: #ffe8e8; color: #7d1414; }
+.kd-harf.yanlis { background: rgba(217, 45, 45, .3); border-color: #d92d2d; }
+.kd-geri-bildirim.y { background: #ffe3e3; color: #8f1717; box-shadow: inset 5px 0 0 #d92d2d; }
+.kd-geri-bildirim.y::before { content: '✗ '; font-weight: 900; color: #d92d2d; }
+.kd-geri-bildirim.d { box-shadow: inset 5px 0 0 #5c9a3d; }
+.kd-geri-bildirim.d::before { content: '✓ '; font-weight: 900; color: #3e7a2c; }
+.kd-durum.y { color: #c0271f; }
+@media (prefers-reduced-motion: reduce) { .kd .yanlis-yak, .kd .kd-canli.yanlis-yak img { animation: none; box-shadow: 0 0 0 5px #d92d2d; } }
+
+/* Sürükleme duraklarında bırakılacak yer yazıyla gösterilir ("buraya sürükle gibi ifadeler, ne yapacağını bilsin") */
+.kd[data-yer] .kd-yuva.kd-bolge.bos::after { content: 'Buraya bırak'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 16px 7px; border-radius: 999px; background: rgba(23, 48, 127, .88); color: #fff8e6; font: 800 22px/1.1 var(--yazi); white-space: nowrap; pointer-events: none; }
+.kd[data-yer] .kd-yuva.kd-bolge.bos.ustunde::after { background: rgba(201, 151, 47, .95); }
+.kd-yuva.bos:not(.kd-bolge)::after { content: 'buraya bırak'; display: block; margin-top: 2px; font: 800 15px/1.1 var(--yazi); color: var(--kd-kobalt); }
+.kd-yuvalar:not(.seciliyor) .kd-yuva.kd-bolge.bos { animation: kdBolgeNabiz 2.4s ease-in-out infinite; }
+@keyframes kdBolgeNabiz { 50% { border-color: #f3d584; box-shadow: 0 0 0 2px rgba(15, 26, 68, .28), 0 0 22px rgba(243, 213, 132, .55); } }
+/* Eşleştirmede cevabın düşeceği yer resmin altında kesikli kutu olarak görünür; doğru eşleşince cevap oraya yazılır */
+.kd-esles-a .kd-canli { position: relative; }
+.kd-esles-a .kd-canli:not(.doldu)::after { content: 'Buraya bırak'; position: absolute; left: 8px; right: 8px; bottom: 0; height: 40px; display: grid; place-items: center; border: 3px dashed rgba(255, 248, 230, .9); border-radius: 12px; background: rgba(23, 48, 127, .55); color: #fff8e6; font: 800 18px/1 var(--yazi); pointer-events: none; }
+.kd-esles-a .kd-canli.ustunde::after { border-color: #f3d584; background: rgba(201, 151, 47, .7); }
+.kd-esles-a .kd-canli-cevap.gizli { min-height: 44px; }
+.kd-sahne-kat.kd-ar .kd-yuva.bos:not(.kd-bolge) { flex-direction: column; }
+@media (prefers-reduced-motion: reduce) { .kd-yuvalar .kd-yuva.kd-bolge.bos { animation: none; } }
+.sahne.kompakt-kontrol .kd .kd-esles-a .kd-canli::after { display: none; }
+
+/* ——— 1 Aralık 2026 (Uğur: "devam butonu bazı yerlerde bozuk olmuş hoca ekranında") ——— */
+/* Hocanın aynalanan panelinde öğrencinin "Devam et"i görünüyor ama izle kipinde tıklanmıyordu; durağı şeritteki düğme geçer. */
+.kd-katman.izle .kd-panel .kd-devam { display: none !important; }
+/* Büyük ekran kipinde sahne küçülünce şerit yazıları 13-14 px'e iniyordu; sahne ölçeğinin tersiyle okunur boyda kalır. */
+.sahne:not(.kompakt-kontrol) .kd .kd-sinif-ust b { font-size: max(20px, calc(16px * var(--sahne-ters-olcek, 1))); }
+.sahne:not(.kompakt-kontrol) .kd .kd-kisi-govde b { font-size: max(19px, calc(15px * var(--sahne-ters-olcek, 1))); }
+.sahne:not(.kompakt-kontrol) .kd .kd-kisi-govde span { font-size: max(17px, calc(14px * var(--sahne-ters-olcek, 1))); }
+.sahne:not(.kompakt-kontrol) .kd .kd-kisi-harf { width: max(30px, calc(24px * var(--sahne-ters-olcek, 1))); height: max(30px, calc(24px * var(--sahne-ters-olcek, 1))); font-size: max(15px, calc(13px * var(--sahne-ters-olcek, 1))); }
+.sahne:not(.kompakt-kontrol) .kd .kd-kisi { grid-template-columns: auto 1fr; }
+/* Alt tepside şerit genişliği aynı kalır (panel daralmaz). Sıra: başlık, öğrenci satırları, en altta tam genişlikte düğme; düğme hep
+   görünür, liste kalan yerde kayar. Tek öğrencide başlık gizlenir (öğrenci satırı adı ve durumu zaten söyler). Satır tek satırdır. */
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-sinif { overflow: hidden; }
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-sinif-ust { display: contents; }
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-sinif-ust b { order: 1; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-sinif-liste { order: 2; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-sinif-devam { order: 3; flex: none; align-self: stretch; }
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-sinif.kd-sinif-tek .kd-sinif-ust b { display: none; }
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-kisi { grid-template-columns: 1fr; padding: 4px 10px; }
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-kisi-harf { display: none; }
+.sahne:not(.kompakt-kontrol) .kd[data-yer="alt"] .kd-kisi-govde { flex-direction: row; align-items: baseline; gap: 8px; }
+
+/* Tepsisiz duraklarda şerit tek satır kalır: uzun durum yazısı öğrenci kartında kısalır, düğme satırdan düşmez; küçük ekranda tam genişlik. */
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif { flex-wrap: nowrap; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif-ust b, .kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif-devam { flex: none; white-space: nowrap; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif-liste { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-kisi { min-width: 0; flex: 0 1 auto; }
+.sahne.kompakt-kontrol .kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif { max-width: none; }
+/* Şıklar ve harfler düğmedir: art arda ya da çift tıklayınca içindeki sözcük mavi seçili kalmasın (2 Aralık 2026) */
+.kd-panel :is(button, .kd-kart, .secenek, .cip, .dug), .kd-harf, .kd-okuma-satir, .kd-esles, .kd-kartlar { user-select: none; -webkit-user-select: none; }
+/* Sahnedeki tutamaç (Güneş, Dünya, kandil…) parmağa küçük geliyordu: dokunma alanı görünenden geniştir. */
+.kd-tut::before { content: ''; position: absolute; inset: -22px; border-radius: 50%; }
+/* Öğrenci durağı bitirince (Hocamızı beklerken) tutamaç oynamaz; yoksa "Tamam" yazısı geri dönüyordu. */
+.kd.durakta:has(.kd-panel.kd-bekle) .kd-sahne-kat .kd-tut { pointer-events: none; animation: none; }
+/* Tek öğrencide şerit başlığı ("Talebe çalışıyor") öğrenci satırını tekrarlıyordu; tepsisiz duraklarda da gizlenir. */
+.kd:is([data-yer="tam"], [data-yer="orta"]) .kd-sinif.kd-sinif-tek .kd-sinif-ust b { display: none; }
+/* Büyük ekran kipinde sahne altındaki oynat / ↺ 10 / 10 ↻ düğmeleri sahneyle küçülüyordu (1440 px'te 24 px boy, 11 px yazı). */
+.sahne:not(.kompakt-kontrol) .kd .kd-bar button { min-height: max(44px, calc(40px * var(--sahne-ters-olcek, 1))); min-width: max(44px, calc(40px * var(--sahne-ters-olcek, 1))); font-size: max(18px, calc(15px * var(--sahne-ters-olcek, 1))); }
+.sahne:not(.kompakt-kontrol) .kd .kd-bar .kd-sure { font-size: max(18px, calc(14px * var(--sahne-ters-olcek, 1))); }
+
+.sahne:not(.kompakt-kontrol) .kd .kd-bar { height: auto; min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+/* Çubuk büyüyünce altyazı onun üstünde kalır */
+.sahne[data-tur="kodDers"]:not(.kompakt-kontrol):has(.kd.basladi.hareket:not(.durakta):not(.bitti)) .altyazi,
+.sahne[data-tur="kodDers"]:not(.kompakt-kontrol):has(.kd.basladi:not(.oynuyor):not(.durakta):not(.bitti)) .altyazi,
+.sahne[data-tur="kodDers"]:not(.kompakt-kontrol):has(.kd.canli-hoca.basladi:not(.durakta):not(.bitti)) .altyazi { bottom: max(76px, calc(40px * var(--sahne-ters-olcek, 1) + 40px)); }

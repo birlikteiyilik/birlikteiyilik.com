@@ -642,6 +642,8 @@ module.exports = {giydir, KEP, KAPUSONLU, SPOR, CSS, K};
     options = options || {};
     var key = resolve(name), spec = poses[key] || outfits[key], look = options.tema || theme();
     if (look === 'genc' && options.kit !== false && poses[key]) spec = kit.giydir(spec);
+    // sapka: false → başta şapka ya da kep olmaz (öğrenci yolculuğu, 30 Kasım 2026)
+    if (options.sapka === false && spec.hat) spec = Object.assign({}, spec, {hat: ''});
     var extra = (options.cls || '') + (options.still ? ' m-still' : '');
     if (extra || options.small) spec = Object.assign({}, spec, {cls: ((spec.cls || '') + ' ' + extra).trim(), small: options.small || spec.small});
     return body.mascot(key, spec, {label: escape(options.label || 'Biri')});
