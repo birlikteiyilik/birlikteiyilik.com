@@ -28,7 +28,6 @@
       e.textContent = metin; e.setAttribute('lang', 'ar'); return e;
     }
     function yer(e, x, y, o, s) {
-      e.setAttribute('x', 0); e.setAttribute('y', 0);
       e.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')' + (s ? ' scale(' + s.toFixed(3) + ')' : ''));
       e.setAttribute('opacity', Math.max(0, Math.min(1, o)).toFixed(3));
     }
@@ -42,12 +41,14 @@
     var elif = harf('ا', 300), govde = harf('ٮ', 300);
     var dortlu = ['ا', 'ب', 'ت', 'ث'].map(function (m) { return harf(m, 150); });
     var ucu = ['ب', 'ت', 'ث'].map(function (m) { return harf(m, 190); });
+    // Levhadaki harflerde (0, 0) mürekkebin ortasıdır: harf levhanın tam ortasına konur (gökteki önizleme taban çizgisinde kalır)
+    if (api.ciz.harfOrtala) [besmele, elif, govde].concat(dortlu, ucu).forEach(function (e) { api.ciz.harfOrtala(e); });
     var nk = [nokta(), nokta(), nokta()], kn = [altin(), altin(), altin()];
     var cizgi = api.ciz.cizgi(svg, 'M300 190 L300 640', { stroke: '#f3d584', 'stroke-width': 9 });
     var ok = api.ciz.cizgi(svg, 'M1230 470 L370 470', { stroke: ALTIN, 'stroke-width': 8 });
     var okUc = E2('path', { d: 'M372 470 L410 446 L410 494Z', fill: ALTIN, opacity: 0 }, svg);
-    // Be'nin gövdesinde nokta yerleri: levha ortasına göre
-    var HX = 1130, HY = 420;
+    // HX, HY yandaki levhanın, LY ortadaki levhanın ortası. Be'nin gövdesinde nokta yerleri gövdenin taban çizgisine göre
+    var HX = 1130, HY = 372, LY = 350;
     var NOK = { alt: [[0, 62]], iki: [[-24, -102], [24, -102]], uc: [[-24, -88], [24, -88], [0, -128]] };
 
     /* levha nerede: 0 yok, 1 orta, 2 sağda küçük */
@@ -87,11 +88,11 @@
       });
 
       // Levha: Besmele
-      if (L.besO > 0.002) levha(kr(980, 350, L.besO), 1180, Math.min(1, L.besO * 1.5));
+      if (L.besO > 0.002) levha(kr(980, LY, L.besO), 1180, Math.min(1, L.besO * 1.5));
       // Levha: yanda, harf harf
-      if (L.yan > 0.002) T.ciz('levha', { x: HX, y: 372, g: 780, d: 0, o: Math.min(1, L.yan * 1.5), parilti: 0.5 });
+      if (L.yan > 0.002) T.ciz('levha', { x: HX, y: HY, g: 780, d: 0, o: Math.min(1, L.yan * 1.5), parilti: 0.5 });
       // Levha: ortada
-      if (L.orta > 0.002) levha(kr(980, 350, L.orta), 1180, Math.min(1, L.orta * 1.5));
+      if (L.orta > 0.002) levha(kr(980, LY, L.orta), 1180, Math.min(1, L.orta * 1.5));
       T.izBitir();
 
       yazilar(t, a, acik, L);
@@ -99,25 +100,28 @@
     function yazilar(t, a, acik, L) {
       yer(onizleme, 800, 190, pen(t, AN.dort, AN.bes1 - 0.1, 0.7, 0.5));
       var bO = tw(t, AN.k_besmele1, 1.2) * L.besO * (acik === 'besmele' ? 0 : 1);
-      yer(besmele, 800, 368, bO);
+      yer(besmele, 800, kr(980, LY, L.besO), bO);
       // Selvinin üstünden geçen altın çizgi: Elif de böyle iner
       var ci = tw(t, AN.cizgi + 0.5, 2.2, yum);
       cizgi.ilerle(ci * (1 - tw(t, AN.gole, 0.6)) > 0 ? ci : 0);
       cizgi.style.opacity = 1 - tw(t, AN.gole, 0.6);
       var yanO = L.yan;
-      yer(elif, HX, HY + 40, tw(t, AN.elif - 0.2, 0.7) * (1 - tw(t, AN.gole - 0.1, 0.5)) * yanO);
+      yer(elif, HX, HY, tw(t, AN.elif - 0.2, 0.7) * (1 - tw(t, AN.gole - 0.1, 0.5)) * yanO);
       var gO = tw(t, AN.govde + 0.2, 0.8) * yanO;
-      yer(govde, HX, HY + 30, gO);
+      yer(govde, HX, HY, gO);
+      // noktalar gövdeyle birlikte kayar: NOK yerleri gövdenin taban çizgisinin 30 birim üstüne göre ayarlı
+      var go = govde._kdOrta || { x: 0, y: 0 }, GX = HX + go.x, GY = HY + go.y - 30;
       var sayi = t < AN.govde ? 0 : t < AN.kaldir + 0.6 ? 1 : t < AN.uc1 ? 2 : 3;
       var yerler = sayi === 1 ? NOK.alt : sayi === 2 ? NOK.iki : NOK.uc;
       nk.forEach(function (e, i) {
         if (i >= sayi || !sayi) { e.setAttribute('opacity', 0); return; }
         var p = yerler[i], gir = sayi === 1 ? AN.govde + 0.4 : sayi === 2 ? AN.kaldir + 0.6 + i * 0.25 : AN.uc1 + 0.1 * i;
-        nYer(e, HX + p[0], HY + p[1], tw(t, gir, 0.35) * yanO);
+        nYer(e, GX + p[0], GY + p[1], tw(t, gir, 0.35) * yanO);
       });
       // Üç harf yan yana: gövde aynı
       var uO = L.orta * pen(t, AN.ayni, AN.sag - 0.2, 0.5, 0.4) * (acik ? 0 : 1);
-      ucu.forEach(function (e, i) { yer(e, 1100 - i * 300, 400, uO); });
+      var oy = kr(980, LY, L.orta);
+      ucu.forEach(function (e, i) { yer(e, 1100 - i * 300, oy, uO); });
       // sağdan sola ok
       var oO = L.orta * pen(t, AN.sag + 0.2, AN.d_dizi - 0.1, 0.3, 0.3);
       ok.ilerle(oO > 0 ? tw(t, AN.sag + 0.3, 2) : 0); ok.style.opacity = oO;
@@ -128,9 +132,10 @@
       dortlu.forEach(function (e, i) {
         var v = t >= vurgu[i][0] && t < vurgu[i][1], s = v ? 1.16 : 1;
         e.setAttribute('fill', v ? '#b4551f' : t >= AN.son3 ? '#2f7d4f' : KOBALT);
-        yer(e, 1190 - i * 260, 420, dO, s);
+        yer(e, 1190 - i * 260, oy, dO, s);
       });
     }
-    return { hazir: hazir, ciz: ciz };
+    // okuma durağının harf satırı da ortadaki levhanın ortasına oturur
+    return { hazir: hazir, ciz: ciz, okumaY: LY };
   };
 })();

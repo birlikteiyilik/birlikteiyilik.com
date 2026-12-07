@@ -135,29 +135,34 @@
   };
 
   /* ---------- Ses efektleri (WebAudio, dosya gerektirmez) ---------- */
-  var ctx = null;
+  /* Bağlam ilk sesten önce kurulmaz; sesten kısa süre sonra suspend edilir (motor/baglam.js): çalan bir AudioContext
+     görüşme sürerken cihazı medya moduna çekip yankı engelleyiciyi zayıflatabilir. */
+  var baglam = DO.Baglam ? DO.Baglam.varsayilan() : null, ctx = null;
   DO.sesAcik = DO.depo.oku('do:efekt', true);
-  function ac() {
+  function ac(ekSn) {
+    if (baglam) return baglam.al((ekSn || 0) * 1000);
     if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
     if (ctx && ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
+  // "Ders sesi" seviyesi (motor/ses.js) kısa efektleri de ölçekler; 0'da efekt hiç çalmaz.
+  function seviye() { return DO.Ses ? DO.Ses.dersSesi : 1; }
   function ton(frek, sure, tur, gecikme, ses) {
-    var c = ac(); if (!c || !DO.sesAcik) return;
+    var c = DO.sesAcik && seviye() > 0 ? ac((gecikme || 0) + sure + 0.1) : null; if (!c) return;
     var t = c.currentTime + (gecikme || 0), o = c.createOscillator(), g = c.createGain();
     o.type = tur || 'sine'; o.frequency.setValueAtTime(frek, t);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(ses || 0.18, t + 0.02);
+    g.gain.exponentialRampToValueAtTime((ses || 0.18) * seviye(), t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + sure);
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + sure + 0.05);
   }
   /* Kısa kâğıt ve metal hışırtısı */
   function gurultu(sure, ses, gecikme, kesim) {
-    var c = ac(); if (!c || !DO.sesAcik) return;
+    var c = DO.sesAcik && seviye() > 0 ? ac((gecikme || 0) + sure + 0.1) : null; if (!c) return;
     var t = c.currentTime + (gecikme || 0), n = Math.max(1, Math.floor(c.sampleRate * sure)), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), i;
     for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     var k = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    k.buffer = b; f.type = 'bandpass'; f.frequency.value = kesim || 2000; f.Q.value = 0.8; g.gain.value = ses || 0.1;
+    k.buffer = b; f.type = 'bandpass'; f.frequency.value = kesim || 2000; f.Q.value = 0.8; g.gain.value = (ses || 0.1) * seviye();
     k.connect(f); f.connect(g); g.connect(c.destination); k.start(t);
   }
   DO.efekt = {

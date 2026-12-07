@@ -81,6 +81,16 @@ button:disabled { cursor: default; }
 .sahne.sakin[data-tur="slayt"] .altyazi { bottom: 20px; }
 .sahne[data-tur="slayt"] .altyazi { transition: opacity .4s, transform .4s, bottom .4s; }
 .bildirim { position: absolute; left: 50%; top: 14px; transform: translate(-50%, -20px); background: var(--murekkep); color: #fff; border-radius: 999px; padding: 14px 30px; font: 800 24px var(--yazi); opacity: 0; transition: all .3s; z-index: 40; pointer-events: none; max-width: 1200px; text-align: center; }
+/* "Sesi aç": tarayıcı sesi başlatmaya izin vermeyince sahnenin ortasında çıkar (motor/ses.js). Sahnenin geri kalanı tıklanabilir kalır. */
+.ses-ac { position: absolute; inset: 0; z-index: 70; display: grid; place-items: center; pointer-events: none; background: rgba(23, 33, 54, .28); }
+.ses-ac-dug { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: 900 60px/1.1 var(--yazi); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.ses-ac-ana { padding: 24px 60px; border-radius: 999px; background: var(--turuncu); box-shadow: 0 10px 0 #b8701a, 0 22px 44px rgba(0, 0, 0, .38); animation: sesAcNabiz 1.4s ease-in-out infinite; }
+.ses-ac-dug small { font: 800 28px/1.3 var(--yazi); text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+.ses-ac-dug:focus-visible .ses-ac-ana { outline: 6px solid #fff; outline-offset: 6px; }
+.ses-ac-dug:active .ses-ac-ana { transform: translateY(6px); box-shadow: 0 4px 0 #b8701a, 0 12px 24px rgba(0, 0, 0, .38); animation: none; }
+@keyframes sesAcNabiz { 50% { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .ses-ac-ana { animation: none; } }
+.sahne.kompakt-kontrol .ses-ac-dug { transform: scale(calc(var(--sahne-ters-olcek) * .55)); }
 .bildirim.gorunur { opacity: 1; transform: translate(-50%, 0); }
 .bildirim.puan { background: var(--yesil); }
 .bildirim.uyari { background: var(--turuncu); }

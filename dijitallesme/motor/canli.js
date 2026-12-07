@@ -19,8 +19,29 @@
   };
   var gorulen = {}, gorulenSira = [], nabiz;   // aynı mesaj iki taşıyıcıdan gelirse bir kez işlenir
   function kurumOturumu() { return DO.LmsDers && DO.LmsDers.aktif && DO.LmsDers.session; }
-  var ogrenciOlaylari = ['merhaba', 'nabiz', 'tanit', 'ayrildi', 'konum', 'puan', 'el', 'cevap', 'ifade', 'bitti', 'yansi', 'yansiGunluk', 'durumIste', 'tahta-istek', 'kalem-istek', 'duraklatIste', 'okuma-istek', 'kayit-hazir', 'anlama', 'akis-cevap', 'akis-istek', 'ders-hazir'];
+  var ogrenciOlaylari = ['merhaba', 'nabiz', 'tanit', 'ayrildi', 'konum', 'puan', 'el', 'cevap', 'ifade', 'bitti', 'yansi', 'yansiGunluk', 'durumIste', 'tahta-istek', 'kalem-istek', 'duraklatIste', 'okuma-istek', 'kayit-hazir', 'anlama', 'akis-cevap', 'akis-istek', 'ders-hazir', 'cihaz'];
   var hizlar = Object.create(null);
+  /* Hocanın mikrofon ve kamera izin durumu 'oda', 'tanit' ve 'git' mesajlarında odaDurum.medya olarak taşınır.
+     tum: herkes sessiz · izin: söz verilenler (sayaç) · mik/kam: tek tek kapatılanlar. (Eski sürümler 'oto' alanını da yollar; biçim kabul edilir, değeri kullanılmaz.)
+     Öğrenci yalnız öğretmenden gelen durumu uygular; biçim burada, yetki aşağıda ('al') denetlenir. */
+  var MEDYA_ALANLARI = {tum: 'boolean', oto: 'boolean', izin: 'sayi', mik: 'dogru', kam: 'dogru'};
+  function medyaGecerli(x) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return false;
+    return Object.keys(x).every(function (k) {
+      var tur = MEDYA_ALANLARI[k], h = x[k];
+      if (!tur) return false;
+      if (tur === 'boolean') return typeof h === 'boolean';
+      if (!h || typeof h !== 'object' || Array.isArray(h) || Object.keys(h).length > 32) return false;
+      return Object.keys(h).every(function (id) {
+        return /^[A-Za-z0-9_-]{1,128}$/.test(id) && id !== '__proto__' && (tur === 'sayi' ? Number.isSafeInteger(h[id]) && h[id] > 0 : h[id] === true);
+      });
+    });
+  }
+  function mesajMedyasi(m) {
+    var v = m.veri;
+    if (m.tur === 'oda') return v.durum && typeof v.durum === 'object' ? v.durum.medya : undefined;
+    return v.oda && typeof v.oda === 'object' ? v.oda.medya : undefined;
+  }
   function kurumMesajiGecerli(m) {
     var v = m.veri, O = DO.Oynatici, sira = O && O.sira;
     if (['kayit-kilitle', 'kayit-hazir', 'kayit-sur'].indexOf(m.tur) >= 0 &&
@@ -31,7 +52,11 @@
     if (['git', 'konum', 'merhaba', 'tanit', 'kilit', 'anlama'].indexOf(m.tur) >= 0 && v.blok !== undefined && (!Number.isInteger(v.blok) || v.blok < 0 || v.blok > son)) return false;
     if (m.tur === 'anlama' && ['anladim', 'tekrar'].indexOf(v.deger) < 0) return false;
     if (m.tur === 'duraklatIste' && typeof v.deger !== 'boolean') return false;
-    if (m.tur === 'akis-cevap' && ['warmup', 'exit', 'self'].indexOf(v.kind) < 0) return false;
+    if (m.tur === 'el' && typeof v.kalkik !== 'boolean') return false;
+    if (['oda', 'tanit', 'git'].indexOf(m.tur) >= 0) { var medya = mesajMedyasi(m); if (medya !== undefined && !medyaGecerli(medya)) return false; }
+    // Öğrencinin cihaz ve yankı tanısı (motor/cihaz-tani.js): bilinmeyen biçim ya da değer kabul edilmez.
+    if (m.tur === 'cihaz' && !(DO.CihazTani && DO.CihazTani.temizle(v))) return false;
+    if (m.tur === 'akis-cevap' &&['warmup', 'exit', 'self'].indexOf(v.kind) < 0) return false;
     if (m.tur === 'akis' && (['warmup', 'main', 'closing'].indexOf(v.stage) < 0 || !Number.isSafeInteger(v.stageRevision))) return false;
     // Öğrencinin ders yükleme durumu: blok kimliği, hazır olup olmadığı ve 0..1 ilerleme
     if (m.tur === 'ders-hazir' && (typeof v.hazir !== 'boolean' || typeof v.oran !== 'number' || !isFinite(v.oran) || v.oran < 0 || v.oran > 1 ||
@@ -45,6 +70,7 @@
     if (!rate || now - rate.t >= 1000) rate = hizlar[m.gonderen.id] = {t: now, n: 0};
     return ++rate.n <= 100;
   }
+  Canli.medyaGecerli = medyaGecerli;
   // Ağ taşıyıcısı göndereni doğruladıktan sonra aynı mesaj işleyicisini kullanır.
   Canli.agdanAl = function (m, dogrulama) { al(m, dogrulama); };
 
@@ -124,8 +150,13 @@
     });
   }
 
+  // Blok mesajı ait olduğu dersi taşır. Okuma + ders oturumunda Elifbâ dersi ile günün dersinin blok kimliği aynı
+  // olabilir ("akis"); geçiş anında geride kalan mesaj (ör. "şu duraklar bitti") yeni dersin bloğuna uygulanmamalı.
+  function buDers() { var O = DO.Oynatici; return O && O.ders && typeof O.ders.id === 'string' ? O.ders.id : null; }
   Canli.gonder = function (tur, veri, kime) {
     if (!Canli.acik) return;
+    var dersId = buDers();
+    if (dersId && veri && typeof veri === 'object' && !Array.isArray(veri) && typeof veri.blok === 'string' && veri.ders === undefined) veri = Object.assign({}, veri, {ders: dersId});
     var session = kurumOturumu();
     if (session) {
       if (Canli.ben.rol === 'ogrenci') {
@@ -162,6 +193,9 @@
     if (typeof m.tur === 'string' && (m.tur.indexOf('tahta-') === 0 || m.tur.indexOf('kalem') === 0) && (window.DO_AYAR || {}).livekit) {
       if (!dogrulama || dogrulama.tasiyici !== 'livekit' || dogrulama.id !== m.gonderen.id || dogrulama.rol !== m.gonderen.rol) return;
     }
+    // Başka dersin blok mesajı bu dersin aynı kimlikli bloğuna uygulanmaz (ders bilgisi olmayan eski mesajlar geçer).
+    var dersId = buDers();
+    if (dersId && m.veri && typeof m.veri.blok === 'string' && typeof m.veri.ders === 'string' && m.veri.ders !== dersId) return;
     if (m.mid) {
       if (gorulen[m.mid]) return;
       gorulen[m.mid] = 1; gorulenSira.push(m.mid);

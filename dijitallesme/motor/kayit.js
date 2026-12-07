@@ -59,6 +59,14 @@
     window.addEventListener('beforeunload', Kayit.kapat);
     return Kayit.hedefAdlari();
   };
+  /* Aynı sayfada başka derse geçilince (okuma ↔ günün dersi) kayıt bağlamı yeni dersin olur; hedefler ve öğrenci aynı kalır. */
+  Kayit.dersDegistir = function (ders) {
+    Kayit.ders = ders;
+    Kayit.oturum = DO.uuid();
+    Kayit.baslangic = Date.now();
+    Kayit.ifadeler = [];
+    Kayit.sonDurum = null;
+  };
   Kayit.hedefAdlari = function () { return Kayit.hedefler.map(function (h) { return h.ad; }); };
 
   /* LMS'ten gelen öğrenci adı/kimliği (varsa) */

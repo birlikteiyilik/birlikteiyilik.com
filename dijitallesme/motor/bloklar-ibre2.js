@@ -446,7 +446,7 @@
 
       /* nefes sesi (kısık; ♫/efekt kapalıysa çalmaz) */
       function nefesSes(al) {
-        var x = Sfx.ac(); if (!x || REDUCED) return;
+        var x = Sfx.ac(1.6); if (!x || REDUCED) return;
         try {
           var t = x.currentTime, o = x.createOscillator(), g = x.createGain();
           o.type = 'sine'; o.frequency.setValueAtTime(al ? 196 : 262, t); o.frequency.exponentialRampToValueAtTime(al ? 262 : 174, t + 1.2);

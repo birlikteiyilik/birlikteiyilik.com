@@ -113,7 +113,7 @@
       function gec() {
         if (sonraki) ctx.ileri();
         else if (okumaSonu) DO.LmsOkuma.dersineGec();
-        else location.href = 'panel.html';
+        else location.href = '/panel';
       }
       /* Canlı derste Hocamızın ekranı yalnız izler: pulları öğrenciler keser */
       var izleyici = ctx.rol === 'ogretmen' && ctx.canliMi() && durum !== 'kapali';

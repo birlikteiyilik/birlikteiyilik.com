@@ -421,21 +421,23 @@
 
   /* ——— ses efektleri ve müzik yatağı (WebAudio sentezi; dosya yok) ——— */
   var Sfx = (function () {
-    var c = null;
-    function ac() {
+    /* Bağlam tembel kurulur ve efektten sonra suspend edilir (motor/baglam.js); müzik yatağı çalarken tut()/birak() ile canlı kalır. */
+    var c = null, yon = DO.Baglam ? DO.Baglam.varsayilan() : null;
+    function ac(ekSn) {
       if (!DO.sesAcik) return null;
+      if (yon) return yon.al((ekSn || 0) * 1000);
       if (!c) { try { c = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { c = null; } }
       if (c && c.state === 'suspended') c.resume();
       return c;
     }
     function ton(f0, f1, sure, tip, ses, gec) {
-      var x = ac(); if (!x) return; var t = x.currentTime + (gec || 0), o = x.createOscillator(), g = x.createGain();
+      var x = ac((gec || 0) + sure + 0.1); if (!x) return; var t = x.currentTime + (gec || 0), o = x.createOscillator(), g = x.createGain();
       o.type = tip || 'sine'; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + sure);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(ses || 0.1, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + sure);
       o.connect(g); g.connect(x.destination); o.start(t); o.stop(t + sure + 0.03);
     }
     function gur(sure, f0, f1, ses) {
-      var x = ac(); if (!x) return; var n = Math.floor(x.sampleRate * sure), b = x.createBuffer(1, n, x.sampleRate), d = b.getChannelData(0), i;
+      var x = ac(sure + 0.1); if (!x) return; var n = Math.floor(x.sampleRate * sure), b = x.createBuffer(1, n, x.sampleRate), d = b.getChannelData(0), i;
       for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
       var s = x.createBufferSource(); s.buffer = b; var f = x.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.1; var t = x.currentTime;
       f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + sure);
@@ -444,6 +446,8 @@
     }
     return {
       ac: ac,
+      tut: function () { if (yon) yon.tut(); },
+      birak: function () { if (yon) yon.birak(); },
       pop: function () { ton(420, 880, 0.09, 'sine', 0.09); },
       tik: function () { ton(1500, 900, 0.05, 'square', 0.1); ton(230, 230, 0.09, 'sine', 0.11); if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) { } } },
       tok: function () { ton(180, 90, 0.14, 'sine', 0.16); },
@@ -520,11 +524,11 @@
         if (aktif) { ses(kisik ? 0.2 : 0.55); return; }
         ad = aile(); P = MUZIK_ONAYAR[ad];
         master = c.createGain(); master.gain.value = 0.0001; master.connect(c.destination); sonSes = -1; ses(kisik ? 0.2 : 0.55);
-        aktif = true; sonrakiT = c.currentTime + 0.15; adim = 0; tim = setInterval(planla, 200); planla();
+        aktif = true; Sfx.tut(); sonrakiT = c.currentTime + 0.15; adim = 0; tim = setInterval(planla, 200); planla();
       },
       birak: function (sn) {
         if (!aktif) return; if (kapat) clearTimeout(kapat);
-        kapat = setTimeout(function () { if (!aktif) return; ses(0.0001); aktif = false; clearInterval(tim); setTimeout(function () { try { master.disconnect(); } catch (e) { } }, 1500); }, (sn || 1.2) * 1000);
+        kapat = setTimeout(function () { if (!aktif) return; ses(0.0001); aktif = false; Sfx.birak(); clearInterval(tim); setTimeout(function () { try { master.disconnect(); } catch (e) { } }, 1500); }, (sn || 1.2) * 1000);
       },
       kis: function (k) { kisik = !!k; if (aktif) ses(!DO.sesAcik ? 0.0001 : (k ? 0.2 : 0.55)); },
       /* test/ölçüm: ön ayarı çevrimdışı çal (OfflineAudioContext), AudioBuffer döndür */
@@ -561,7 +565,7 @@
     this.sustur(); this.ctx.altyazi(s.m); Muzik.kis(true);
     var kayit = { id: id, audio: null };
     if (this.acik()) {
-      try { kayit.audio = new Audio(this.ctx.yol(s.d)); kayit.audio.preload = 'auto'; var p = kayit.audio.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
+      try { kayit.audio = new Audio(this.ctx.yol(s.d)); kayit.audio.preload = 'auto'; if (window.DO && window.DO.Ses) window.DO.Ses.kaydet(kayit.audio, { tur: 'parca' }); var p = kayit.audio.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
     }
     this.calan = kayit;
     kayit.zaman = this.ctx.zaman(function () { if (self.calan === kayit) { self.calan = null; self.ctx.altyazi(''); Muzik.kis(false); } }, s.sure * 1000 + 250);
