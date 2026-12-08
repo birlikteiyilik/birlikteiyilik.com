@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Kandil listesi · Birlikte İyilik</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-square.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Marcellus&display=swap">
+<!--
+  Kandil tebrik listesi: her kişiye isimli tebrik kartı, Kopyala + WhatsApp'ta Gönder.
+  Bu dosyada isim ya da telefon YOKTUR (depo herkese açık). Liste /api/bia-kandil üzerinden
+  yalnızca yönetici oturumuna gelir; Excel bu sayfada tarayıcıda okunup veritabanına kaydedilir.
+-->
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f0e4,#17140f); --card:light-dark(#fffaf1,#211d16); --ink:light-dark(#26241f,#efe6d2);
+  --muted:light-dark(#7a7163,#a89d88); --line:light-dark(#e6dcc8,#3a3328); --gold:light-dark(#9c7425,#d9b66a);
+  --wa:#1f8f4e; --done:light-dark(#e9f3ea,#1d2a20); --err:light-dark(#9b2226,#e58a7f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 80px}
+.ust{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;font-size:14px}
+.ust a{color:var(--muted)}
+h1{font:600 clamp(32px,5vw,46px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.lead{color:var(--muted);margin:0 0 20px;max-width:64ch}
+.lead b{color:var(--ink);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.count{font-size:15px;font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums;margin-right:auto}
+input[type=search],input[type=text],select{font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=search]{width:min(260px,100%)}
+input:focus-visible,button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.opt{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-size:15px;cursor:pointer}
+.opt input{width:18px;height:18px;accent-color:var(--wa)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px 12px 12px}
+li.sent{background:var(--done)}
+.thumb{width:96px;height:96px;border-radius:6px;border:0;padding:0;cursor:zoom-in;background:#efe6d6;box-shadow:0 4px 14px -6px rgba(60,40,10,.35)}
+.thumb img{width:100%;height:100%;display:block;border-radius:6px}
+.thumb img[src=""]{visibility:hidden}
+.who{display:grid;gap:2px}
+.name{font:600 22px/1.15 "Cormorant Garamond",Georgia,serif}
+.tel{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.state{font-size:13px;color:var(--wa)}
+.state button{border:0;background:none;color:inherit;text-decoration:underline;padding:0;font:inherit;cursor:pointer}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.send{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--wa);color:#fff;text-decoration:none;font-weight:600;white-space:nowrap}
+.send:hover{filter:brightness(1.08)}
+.send.ready{box-shadow:0 0 0 3px light-dark(#bfe3cc,#2c5a3c)}
+.copy,.ghost{min-height:44px;padding:0 16px;border-radius:10px;font:inherit;cursor:pointer;white-space:nowrap;background:transparent;color:var(--ink)}
+.copy{border:1px solid var(--gold);font-weight:600}
+.copy.ok{background:var(--gold);color:var(--card)}
+.ghost{border:1px solid var(--line)}
+.primary{min-height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font:inherit;font-weight:600;cursor:pointer}
+.primary:disabled{opacity:.5;cursor:not-allowed}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:20px;display:grid;gap:14px}
+.panel h2{font:600 26px/1.1 "Cormorant Garamond",Georgia,serif;margin:0}
+.panel p{margin:0;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.note{font-size:14px;color:var(--muted)}
+.note.err{color:var(--err)}
+.empty{color:var(--muted);text-align:center;padding:40px 0;display:block}
+.gizli{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;max-width:min(560px,92vw);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+dialog{border:0;padding:0;background:transparent;max-width:min(92vw,720px)}
+dialog::backdrop{background:rgba(20,16,10,.7)}
+dialog img{width:100%;display:block;border-radius:6px}
+dialog p{color:#f3ead8;font-size:14px;text-align:center;margin:10px 0 0}
+dialog button{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:22px;cursor:pointer}
+@media(max-width:600px){
+  li{grid-template-columns:72px minmax(0,1fr);gap:12px}
+  .thumb{width:72px;height:72px}
+  .acts{grid-column:1/-1}
+  .acts>*{flex:1}
+}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ust"><a href="/yonetim/panel.html">← Yönetim paneli</a><span id="kim"></span></div>
+  <h1 id="baslik">Kandil listesi</h1>
+  <p class="lead">Her kişi için önce <b>Kartı kopyala</b>, sonra <b>Gönder</b>. Sohbet açılınca <b>⌘V</b> (Windows'ta Ctrl+V) ile kartı yapıştırıp Enter'a bas.</p>
+
+  <section class="panel gizli" id="yukle">
+    <h2>Listeyi Excel'den yükle</h2>
+    <p>Sıra no, ad soyad ve telefon sütunları yan yana olan sayfayı seç. Dosya bu tarayıcıda okunur; yalnızca isimler ve numaralar kaydedilir.</p>
+    <div class="row">
+      <input type="file" id="dosya" accept=".xlsx,.xls">
+      <select id="sayfa" class="gizli" aria-label="Excel sayfası"></select>
+    </div>
+    <div class="row">
+      <label for="kandil">Kandil</label>
+      <input type="text" id="kandil" value="Regaib Kandili" maxlength="80">
+    </div>
+    <div class="note" id="onizleme"></div>
+    <div class="row">
+      <button class="primary" id="kaydet" type="button" disabled>Listeyi kaydet</button>
+      <button class="ghost gizli" id="vazgec" type="button">Vazgeç</button>
+    </div>
+  </section>
+
+  <div id="listeAlani" class="gizli">
+    <div class="bar">
+      <span class="count" id="count"></span>
+      <input type="search" id="q" placeholder="İsim ara" aria-label="İsim ara">
+      <label class="opt"><input type="checkbox" id="web"> Bilgisayarda WhatsApp Web ile aç</label>
+      <button class="ghost" id="yeniListe" type="button">Listeyi değiştir</button>
+    </div>
+    <ul id="list"></ul>
+  </div>
+  <p class="note" id="durum">Yükleniyor…</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="dlg"><img id="big" alt=""><p id="dnote"></p><button type="button" id="close" aria-label="Kapat">×</button></dialog>
+
+<script>
+{
+const API = "/api/bia-kandil";
+const GORSEL = "/yonetim/kandil-gorsel/";
+const T = { ink:"#26241f", accent:["#c9a14e","#9c7425"], rule:"rgba(176,138,58,.85)", logo:["#a8802c","#86601a","#5c400d"] };
+const LS = { x:.115, eyebrow:.275, eyebrowSize:.0185, big:.42, bigSize:.148, line2:.545, line2Size:.108,
+  wish:.627, wishSize:.0235, rule:.685, name:.75, nameSize:.031, logoY:.826, logoH:.104, maxW:.46 };
+const SIZE = 1600; // WhatsApp görselleri zaten 1600 px'e indiriyor
+const $ = id => document.getElementById(id);
+const st = { token: sessionStorage.getItem("biaToken") || "", liste: null, surum: 0, copied: null, aday: null };
+const imgs = {};
+let useWeb = false;
+try { useWeb = localStorage.getItem("kandil-web") === "1"; } catch (e) {}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtTel = w => w.startsWith("90") && w.length === 12 ? `0${w.slice(2,5)} ${w.slice(5,8)} ${w.slice(8,10)} ${w.slice(10)}` : `+${w}`;
+const waLink = p => useWeb ? `https://web.whatsapp.com/send?phone=${p.wa}` : `https://wa.me/${p.wa}`;
+const load = src => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; });
+let toastTimer;
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 6000); }
+
+async function api(govde){
+  const r = await fetch(API, { method: govde ? "POST" : "GET", cache: "no-store",
+    headers: { Authorization: "Bearer " + st.token, ...(govde ? { "Content-Type": "application/json" } : {}) },
+    body: govde ? JSON.stringify(govde) : undefined });
+  const veri = await r.json().catch(() => ({}));
+  if (r.status === 401) { girisGerekli(); throw new Error(veri.error || "Oturum gerekli"); }
+  if (!r.ok) throw new Error(veri.error || "İstek başarısız");
+  return veri;
+}
+function girisGerekli(){
+  $("listeAlani").classList.add("gizli"); $("yukle").classList.add("gizli");
+  $("durum").innerHTML = 'Bu sayfa için yönetim girişi gerekli. <button class="primary" id="girisDugme" type="button">Yönetim girişine git</button>';
+  $("girisDugme").onclick = () => { sessionStorage.setItem("biaDonus", "/yonetim/kandil"); location.href = "/yonetim/"; };
+}
+
+/* ---------- Kart ---------- */
+function vgrad(c, y0, y1, stops){ const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); return g; }
+function spacedLeft(c, text, x, y, font, size, track, maxW, minSize){
+  const ch = [...text]; let ws, total, sp;
+  for (;;){ c.font = font(size); sp = size * track; ws = ch.map(k => c.measureText(k).width);
+    total = ws.reduce((a, b) => a + b, 0) + sp * (ch.length - 1);
+    if (total <= maxW || size <= minSize) break; size *= .95; }
+  let cx = x; c.textAlign = "left"; ch.forEach((k, i) => { c.fillText(k, cx, y); cx += ws[i] + sp; });
+}
+let logoCache = null;
+function tintedLogo(w, h){
+  if (logoCache && logoCache.width === w) return logoCache;
+  const o = document.createElement("canvas"); o.width = w; o.height = h; const g2 = o.getContext("2d");
+  g2.drawImage(imgs.logo, 0, 0, w, h); g2.globalCompositeOperation = "source-in";
+  const g = g2.createLinearGradient(0, 0, w * .4, h); T.logo.forEach((s, i) => g.addColorStop(i / (T.logo.length - 1), s));
+  g2.fillStyle = g; g2.fillRect(0, 0, w, h); return (logoCache = o);
+}
+function drawCard(canvas, name){
+  const c = canvas.getContext("2d"), S = canvas.width, x0 = S * LS.x, maxW = S * LS.maxW, up = s => s.toLocaleUpperCase("tr-TR");
+  c.drawImage(imgs.bg, 0, 0, S, S); c.textBaseline = "alphabetic";
+  c.fillStyle = vgrad(c, S * (LS.eyebrow - .02), S * LS.eyebrow, T.accent);
+  spacedLeft(c, up("Üç Ayların İlk Kandili"), x0, S * LS.eyebrow, s => `400 ${s}px Marcellus`, S * LS.eyebrowSize, .34, maxW, 4);
+  c.textAlign = "left"; c.fillStyle = T.ink;
+  c.font = `600 ${S * LS.bigSize}px "Cormorant Garamond"`; c.fillText("Regaib", x0 - S * .006, S * LS.big);
+  c.font = `italic 500 ${S * LS.line2Size}px "Cormorant Garamond"`; c.fillText("Kandilinizi", x0, S * LS.line2);
+  c.fillStyle = vgrad(c, S * (LS.wish - .02), S * LS.wish, T.accent);
+  spacedLeft(c, up("Tebrik Ederim"), x0, S * LS.wish, s => `400 ${s}px Marcellus`, S * LS.wishSize, .32, maxW, 4);
+  const ry = S * LS.rule, g = c.createLinearGradient(x0, 0, x0 + S * .14, 0);
+  g.addColorStop(0, T.rule); g.addColorStop(1, "rgba(0,0,0,0)");
+  c.strokeStyle = g; c.lineWidth = Math.max(1, S * .0013); c.beginPath(); c.moveTo(x0, ry); c.lineTo(x0 + S * .14, ry); c.stroke();
+  c.fillStyle = T.ink; spacedLeft(c, up(name.trim()), x0, S * LS.name, s => `400 ${s}px Marcellus`, S * LS.nameSize, .14, maxW, S * .016);
+  const lh = S * LS.logoH, lw = lh * imgs.logo.width / imgs.logo.height;
+  c.drawImage(tintedLogo(Math.round(lw * 2), Math.round(lh * 2)), (S - lw) / 2, S * LS.logoY, lw, lh);
+}
+const full = p => { const cv = document.createElement("canvas"); cv.width = cv.height = SIZE; drawCard(cv, p.ad); return cv; };
+const cache = new Map(); // no -> Promise<Blob>, tıklamadan önce hazırlanır
+function pngOf(p){
+  if (!cache.has(p.no)){
+    cache.set(p.no, new Promise((res, rej) => full(p).toBlob(b => b ? res(b) : rej(new Error("png")), "image/png")));
+    if (cache.size > 6) cache.delete(cache.keys().next().value);
+  }
+  return cache.get(p.no);
+}
+const thumbs = new Map();
+let filling = false;
+function fillThumbs(){ // küçük resimleri birkaç kişi birden çizer, sayfayı dondurmaz
+  if (filling) return; filling = true;
+  const step = () => {
+    const eksik = [...$("list").querySelectorAll("li[data-no]")].filter(li => !thumbs.has(+li.dataset.no)).slice(0, 6);
+    if (!eksik.length){ filling = false; return; }
+    for (const li of eksik){
+      const p = kisi(li.dataset.no), cv = document.createElement("canvas");
+      cv.width = cv.height = 288; drawCard(cv, p.ad); thumbs.set(p.no, cv.toDataURL("image/jpeg", .85));
+      li.querySelector(".thumb img").src = thumbs.get(p.no);
+    }
+    setTimeout(step, 0);
+  };
+  step();
+}
+
+/* ---------- Liste ---------- */
+const kisiler = () => st.liste?.kisiler || [];
+const kisi = no => kisiler().find(p => p.no == no);
+const gonderildi = no => Boolean(st.liste?.gonderilen?.[no]);
+function render(){
+  const q = $("q").value.trim().toLocaleLowerCase("tr-TR");
+  const rows = kisiler().filter(p => !q || p.ad.toLocaleLowerCase("tr-TR").includes(q));
+  $("baslik").textContent = `${st.liste.kandil} tebrik listesi`;
+  $("count").textContent = `${kisiler().length} kişi · ${kisiler().filter(p => gonderildi(p.no)).length} gönderildi`;
+  $("list").innerHTML = rows.length ? rows.map(p => `
+    <li class="${gonderildi(p.no) ? "sent" : ""}" data-no="${p.no}">
+      <button class="thumb" type="button" data-act="view" aria-label="${esc(p.ad)} kartını büyüt"><img alt="" src="${thumbs.get(p.no) || ""}"></button>
+      <div class="who"><span class="name">${esc(p.ad)}</span><span class="tel">${esc(fmtTel(p.wa))}</span>
+        ${gonderildi(p.no) ? `<span class="state">Gönderildi · <button type="button" data-act="undo">geri al</button></span>` : ""}</div>
+      <div class="acts">
+        <button class="copy${st.copied === p.no ? " ok" : ""}" type="button" data-act="copy">${st.copied === p.no ? "Kopyalandı ✓" : "1 · Kartı kopyala"}</button>
+        <a class="send${st.copied === p.no ? " ready" : ""}" href="${esc(waLink(p))}" target="_blank" rel="noopener" data-act="send">2 · Gönder</a>
+      </div>
+    </li>`).join("") : `<li class="empty">Bu isimde kimse yok.</li>`;
+  fillThumbs();
+}
+function showBig(p, failed){
+  $("big").src = full(p).toDataURL("image/png"); $("big").alt = `${p.ad} için kart`;
+  $("dnote").textContent = failed ? "Otomatik kopyalanamadı: görsele sağ tıklayıp “Görüntüyü Kopyala” de, sonra Gönder'e bas." : "Kişiye gidecek kart.";
+  $("dlg").showModal();
+}
+async function isaretle(p, deger){
+  const onceki = { ...(st.liste.gonderilen || {}) };
+  st.liste.gonderilen = { ...onceki }; if (deger) st.liste.gonderilen[p.no] = new Date().toISOString(); else delete st.liste.gonderilen[p.no];
+  render();
+  try { const r = await api({ action: "isaretle", no: p.no, gonderildi: deger }); st.liste.gonderilen = r.gonderilen; st.surum = r.surum; render(); }
+  catch (e) { st.liste.gonderilen = onceki; render(); toast("İşaret kaydedilemedi: " + e.message); }
+}
+$("list").addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const p = kisi(el.closest("li").dataset.no), act = el.dataset.act;
+  if (act === "view") return showBig(p, false);
+  if (act === "undo") return isaretle(p, false);
+  if (act === "copy"){
+    if (!navigator.clipboard || !window.ClipboardItem) return showBig(p, true);
+    navigator.clipboard.write([new ClipboardItem({ "image/png": pngOf(p) })])
+      .then(() => { st.copied = p.no; render(); toast(`${p.ad} kartı kopyalandı. Şimdi Gönder'e bas, sohbette ⌘V ile yapıştır.`); })
+      .catch(() => showBig(p, true));
+    return;
+  }
+  if (act === "send"){ // bağlantı yeni sekmede ya da WhatsApp uygulamasında açılır
+    toast(st.copied === p.no ? "Sohbet açılıyor: ⌘V ile kartı yapıştır, Enter'a bas." : "Sohbet açılıyor. Kartı kopyalamadın: önce “Kartı kopyala”ya bas.");
+    if (!gonderildi(p.no)) setTimeout(() => isaretle(p, true), 300);
+  }
+});
+const prep = e => { const li = e.target.closest && e.target.closest("li[data-no]"); if (li) pngOf(kisi(li.dataset.no)); };
+$("list").addEventListener("pointerover", prep);
+$("list").addEventListener("focusin", prep);
+$("q").addEventListener("input", render);
+$("web").checked = useWeb;
+$("web").addEventListener("change", e => { useWeb = e.target.checked; try { localStorage.setItem("kandil-web", useWeb ? "1" : "0"); } catch (x) {} render(); });
+$("close").addEventListener("click", () => $("dlg").close());
+$("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
+
+/* ---------- Excel'den yükleme ---------- */
+let kitap = null, confirmKaydet = false;
+function xlsxYukle(){
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = res; s.onerror = () => rej(new Error("Excel okuyucu yüklenemedi.")); document.head.appendChild(s); });
+}
+function telefon(ham){ // ülke koduyla tam numara ya da null
+  const d = String(ham ?? "").replace(/\D/g, "");
+  if (d.length === 10 && d[0] === "5") return "90" + d;
+  if (d.length === 11 && d.startsWith("05")) return "9" + d;
+  if (d.length === 12 && d.startsWith("905")) return d;
+  if (d.length >= 8 && d.length <= 15 && d[0] !== "0") return d; // yurt dışı numara (ülke koduyla yazılmış)
+  return null;
+}
+// Satırlarda yan yana duran (sıra no, ad, telefon) üçlülerini bulur.
+function sayfadanKisiler(ad){
+  const satirlar = XLSX.utils.sheet_to_json(kitap.Sheets[ad], { header: 1, raw: false, defval: "" });
+  const bulunan = [], numarasiz = [];
+  for (const satir of satirlar){
+    for (let i = 0; i + 1 < satir.length; i++){
+      const no = String(satir[i]).trim(), isim = String(satir[i + 1] || "").replace(/\s+/g, " ").trim();
+      if (!/^\d{1,5}$/.test(no) || !/\p{L}{2,}/u.test(isim)) continue;
+      const tel = telefon(satir[i + 2]);
+      if (tel) bulunan.push({ no: +no, ad: isim, wa: tel }); else numarasiz.push(isim);
+      i += 2;
+    }
+  }
+  const tekil = new Map(); bulunan.forEach(k => { if (!tekil.has(k.no)) tekil.set(k.no, k); });
+  return { kisiler: [...tekil.values()].sort((a, b) => a.no - b.no), numarasiz };
+}
+function onizle(){
+  const { kisiler: k, numarasiz } = sayfadanKisiler($("sayfa").value);
+  st.aday = k;
+  const yabanci = k.filter(x => !x.wa.startsWith("90"));
+  $("onizleme").className = "note" + (k.length ? "" : " err");
+  $("onizleme").textContent = k.length
+    ? `${k.length} kişi bulundu.` + (yabanci.length ? ` Yurt dışı numara: ${yabanci.map(x => `${x.ad} (+${x.wa})`).join(", ")}.` : "") + (numarasiz.length ? ` Numarası olmadığı için alınmayan: ${numarasiz.join(", ")}.` : "")
+    : "Bu sayfada sıra no, ad ve telefonu yan yana olan satır bulunamadı. Başka bir sayfa seç.";
+  $("kaydet").disabled = !k.length;
+}
+$("dosya").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    await xlsxYukle();
+    kitap = XLSX.read(await f.arrayBuffer(), { type: "array" });
+    const uygun = kitap.SheetNames.filter(n => { try { return sayfadanKisiler(n).kisiler.length; } catch (x) { return 0; } });
+    $("sayfa").innerHTML = kitap.SheetNames.map(n => `<option${uygun.includes(n) ? "" : " disabled"}>${esc(n)}</option>`).join("");
+    $("sayfa").value = uygun[uygun.length - 1] || kitap.SheetNames[0];
+    $("sayfa").classList.remove("gizli");
+    onizle();
+  } catch (x) { $("onizleme").className = "note err"; $("onizleme").textContent = x.message; }
+});
+$("sayfa").addEventListener("change", onizle);
+$("kaydet").addEventListener("click", async () => {
+  if (st.liste && !confirmKaydet) { confirmKaydet = true; $("kaydet").textContent = "Eminim, eski listenin yerine kaydet"; return; }
+  $("kaydet").disabled = true;
+  try {
+    const r = await api({ action: "liste-kaydet", kandil: $("kandil").value, kisiler: st.aday, surum: st.surum });
+    toast("Liste kaydedildi."); await yenile(r.surum);
+  } catch (x) { $("onizleme").className = "note err"; $("onizleme").textContent = x.message; $("kaydet").disabled = false; }
+});
+function yukleAc(acik){
+  confirmKaydet = false; $("kaydet").textContent = "Listeyi kaydet";
+  $("yukle").classList.toggle("gizli", !acik);
+  $("vazgec").classList.toggle("gizli", !st.liste);
+  if (acik && st.liste) $("kandil").value = st.liste.kandil;
+}
+$("yeniListe").addEventListener("click", () => { yukleAc(true); $("yukle").scrollIntoView({ behavior: "smooth" }); });
+$("vazgec").addEventListener("click", () => yukleAc(false));
+
+async function yenile(){
+  const v = await api();
+  st.liste = v.liste; st.surum = v.surum; $("kim").textContent = v.kullanici || "";
+  $("durum").textContent = "";
+  if (!st.liste){ $("listeAlani").classList.add("gizli"); yukleAc(true); return; }
+  yukleAc(false); thumbs.clear(); cache.clear(); $("listeAlani").classList.remove("gizli"); render();
+}
+
+(async () => {
+  if (!st.token) return girisGerekli();
+  try {
+    [imgs.bg, imgs.logo] = await Promise.all([load(GORSEL + "arka.jpg"), load(GORSEL + "logo.png")]);
+    await Promise.all([
+      document.fonts.load('600 100px "Cormorant Garamond"', "Regaib"),
+      document.fonts.load('italic 500 100px "Cormorant Garamond"', "Kandilinizi"),
+      document.fonts.load("400 100px Marcellus", "ÇĞİÖŞÜ TEBRİK EDERİM"),
+    ]).catch(() => {});
+    await yenile();
+  } catch (e) { if (st.token && $("durum").textContent === "Yükleniyor…") $("durum").textContent = "Liste açılamadı: " + e.message; }
+})();
+}
+</script>
+</body>
+</html>
