@@ -105,6 +105,18 @@ test('sistem rehberi API\'si gerçek işleyiciye gider ve yalnızca yöneticiye 
   assert.match(sayfa.headers['x-robots-tag'] || '', /noindex/);
 });
 
+test('kandil listesi API\'si yalnızca yöneticiye açıktır; sayfası /yonetim/kandil', async () => {
+  const yetkisiz = await realApp.request('/api/bia-kandil');
+  assert.equal(yetkisiz.status, 401);
+  assert.equal(yetkisiz.headers['cache-control'], 'no-store');
+  const uzantili = await realApp.request('/api/bia-kandil.js');
+  assert.equal(uzantili.status, 308);
+  assert.equal(uzantili.headers.location, '/api/bia-kandil');
+  const sayfa = await realApp.request('/yonetim/kandil');
+  assert.equal(sayfa.status, 200);
+  assert.match(sayfa.headers['x-robots-tag'] || '', /noindex/);
+});
+
 test('istemci IP: X-Forwarded-For\'daki ilk adres deneme sınırına ulaşır', async () => {
   resetLoginAttempts();
   const login = (ip, password) => realApp.request('/api/bia-applications', {

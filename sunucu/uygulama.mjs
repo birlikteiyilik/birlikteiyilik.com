@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import applicationsHandler from '../api/bia-applications.js';
 import newsHandler from '../api/bia-news.js';
 import rehberHandler from '../api/bia-rehber.js';
+import kandilHandler from '../api/bia-kandil.js';
 import durumHandler from '../api/durum.js';
 import { closeStore, ensureArchiveSchema, pingStore } from '../api/_bia-store.js';
 import { compileVercelConfig, matchHeaders, matchRedirect, withQuery } from './lib/vercel.mjs';
@@ -23,11 +24,13 @@ export const API_ROUTES = {
   '/api/bia-news': { handler: newsHandler, bodyLimit: 8 * MB },
   // Sistem rehberi (yalnızca yönetici): rehber metni ≤ 400 KB, şifreli kasa ≤ 512 KB (base64 ~700 KB)
   '/api/bia-rehber': { handler: rehberHandler, bodyLimit: 1 * MB },
+  // Kandil tebrik listesi (yalnızca yönetici): en fazla 1000 kişi, isim ve telefon
+  '/api/bia-kandil': { handler: kandilHandler, bodyLimit: 1 * MB },
   // Takip paneli (salt okunur): yalnızca giriş ve çıkış istekleri gövde taşır
   '/api/durum': { handler: durumHandler, bodyLimit: 16 * 1024 }
 };
 // cleanUrls: Vercel işlevlerinde de uzantı kaldırılır (/api/bia-news.js → 308 /api/bia-news).
-const API_EXTENSION = /^\/api\/(bia-applications|bia-news|bia-rehber|durum)\.js$/;
+const API_EXTENSION = /^\/api\/(bia-applications|bia-news|bia-rehber|bia-kandil|durum)\.js$/;
 
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection', 'te', 'trailer', 'content-length']);
 const HEALTH_PATH = '/__saglik';
