@@ -21,7 +21,7 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 CONTENT_DIR = REPO_DIR / "content"
 STATIC_DIR = BASE_DIR / "static"
 DIST_DIR = BASE_DIR / "dist"
-SITE_URL = "https://birlikteiyilik.com"
+SITE_URL = "https://www.birlikteiyilik.com"
 
 # ── Turkish character map ──
 TR_MAP = str.maketrans({
