@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ageCurricula, readableTopicTitle, type AgeCurriculum, type CurriculumAge } from "./age-curricula";
 import { programBlocks } from "./program-text";
 import { paginateProgram, programLeafShell, type ProgramPages, type ProgramType } from "./program-book";
 import { FlipbookPanel, type FlipbookPanelHandle } from "./FlipbookPanel";
 import { ReaderHeading } from "./BookReader";
 import type { Book } from "./books";
+import { BookSearch } from "./BookSearch";
+import { searchProgram, type ProgramHit } from "./book-search";
 
 const base = import.meta.env.BASE_URL;
 const home = base.replace(/\/$/, "");
@@ -71,6 +73,10 @@ export function AgeCurriculumPortal() {
   }, [data, age, type]);
 
   const titles = useMemo(() => new Map((data?.topics || []).map((topic) => [topic.number, readableTopicTitle(topic.title)])), [data]);
+  // The visible text of every laid-out page, so a result opens the same page on this screen.
+  const pageTexts = useMemo(() => program?.pages.map((elements) => elements.map((element) => element.textContent || "").join("\n")) || [], [program]);
+  const search = useCallback((query: string) => (program ? searchProgram(pageTexts, program.pageTopics, titles, query) : []), [program, pageTexts, titles]);
+  const openHit = (hit: ProgramHit) => panelRef.current?.goTo(hit.position);
 
   const book = useMemo<Book | null>(() => {
     if (!program) return null;
@@ -119,6 +125,7 @@ export function AgeCurriculumPortal() {
           {ageCurricula.map((item) => <a key={item.id} href={`${libraryHref}&yas=${item.id}`} aria-current={item.id === age ? "page" : undefined}>{item.ageLabel}</a>)}
         </nav>
         <p className="archive-book-summary">{metadata.topicCount} konu · hocanın okuyacağı metin ve etkinlikler</p>
+        <BookSearch label={`${metadata.ageLabel} programında ara`} placeholder="Konu ya da kelime ara" search={search} onPick={openHit} disabled={!program} version={`${age}-${type}`} />
       </section>
       <div className="archive-book-body">
         <nav className="archive-week-nav archive-topic-nav" aria-label="Konu seçimi" ref={navRef}>
