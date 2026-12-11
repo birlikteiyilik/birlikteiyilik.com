@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#e20439">
+<title>Yönetim kapıları</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-square.png">
+<link rel="apple-touch-icon" href="/images/favicon-square.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#16161a,#f1f0ee);--soft:light-dark(#5b5b63,#b2b1b8);--line:light-dark(#e6e4e1,#2a2a2f);--card:light-dark(#ffffff,#1a1a1e);--red:#e20439;--band:light-dark(#e20439,#8f0326);--c1:light-dark(#1f5f8b,#2a6fa0);--c2:light-dark(#e20439,#c8033a);--c3:light-dark(#0f6b4f,#14805f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#fff;padding-bottom:clamp(88px,10vw,120px)}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800;text-wrap:balance}
+.lede{margin:10px 0 0;font-size:17px;max-width:46ch;opacity:.92}
+.date{font-size:15px;opacity:.9;white-space:nowrap}
+main.band{padding-top:0;margin-top:clamp(-96px,-8vw,-64px)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
+.door{--c:var(--c1);position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;color:inherit;text-decoration:none;box-shadow:0 1px 2px rgb(0 0 0/.06),0 10px 28px -18px rgb(0 0 0/.35);transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
+.door:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--c) 45%,var(--line));box-shadow:0 1px 2px rgb(0 0 0/.06),0 18px 36px -18px color-mix(in srgb,var(--c) 60%,transparent)}
+.door:focus-visible{outline:3px solid var(--c);outline-offset:3px}
+.door:active{transform:translateY(-1px)}
+.door.d2{--c:var(--c2)}
+.door.d3{--c:var(--c3)}
+.plate{position:relative;background:var(--c);color:#fff;padding:20px 22px 0;height:172px;overflow:hidden}
+.ver{position:relative;z-index:1;font-weight:800;font-size:clamp(44px,5vw,60px);line-height:1;letter-spacing:-.03em}
+.tag{position:relative;z-index:1;display:inline-block;margin-top:8px;font-size:14px;font-weight:600;background:rgb(255 255 255/.18);padding:3px 10px;border-radius:99px}
+.plate svg{position:absolute;right:-8px;bottom:-4px;width:48%;height:auto;max-width:190px}
+.body{display:flex;flex-direction:column;gap:12px;padding:20px 22px 22px;flex:1}
+h2{font-size:22px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em}
+.what{margin:0;color:var(--soft);font-size:16px}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+li{display:flex;gap:10px;align-items:baseline;font-size:16px}
+li::before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--c);transform:translateY(-1px)}
+.foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.url{font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.go{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;background:var(--c);color:#fff;font-weight:700;font-size:16px;white-space:nowrap}
+.go svg{width:18px;height:18px;transition:transform .18s}
+.door:hover .go svg{transform:translateX(3px)}
+.extra{margin-top:clamp(28px,4vw,44px);display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.extra h3{margin:0 8px 0 0;font-size:16px;font-weight:600;color:var(--soft)}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none;font-weight:500;background:var(--card)}
+.chip:hover{border-color:var(--ink)}
+.chip:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.note{margin:18px 0 0;font-size:14px;color:var(--soft)}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.door.d3{grid-column:1/-1}.door.d3 .plate{height:150px}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.plate{height:140px}.door.d3 .plate{height:140px}.plate svg{width:46%}.date{display:none}}
+@media(prefers-reduced-motion:reduce){.door,.go svg{transition:none}.door:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap top">
+    <div>
+      <h1>Yönetim kapıları</h1>
+      <p class="lede">Birlikte İyilik'in üç yönetim paneli. Hangisine gireceksen ona tıkla, giriş sayfası yeni sekmede açılır.</p>
+    </div>
+    <div class="date" id="date"></div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <div class="grid">
+      <a class="door d1" href="https://www.tacev.org.tr/panel2/login.php" target="_blank" rel="noopener">
+        <div class="plate">
+          <div class="ver">V1</div>
+          <span class="tag">Online · eski düzen</span>
+          <svg viewBox="0 0 200 140" aria-hidden="true"><rect x="20" y="22" width="150" height="104" rx="14" fill="#fff" opacity=".16"/><rect x="34" y="34" width="150" height="104" rx="14" fill="#fff" opacity=".95"/><circle cx="72" cy="74" r="16" fill="currentColor" style="color:var(--c)" opacity=".85"/><rect x="58" y="96" width="28" height="22" rx="8" fill="currentColor" style="color:var(--c)" opacity=".85"/><rect x="100" y="62" width="64" height="9" rx="4.5" fill="#000" opacity=".14"/><rect x="100" y="80" width="48" height="9" rx="4.5" fill="#000" opacity=".1"/><rect x="100" y="98" width="56" height="9" rx="4.5" fill="#000" opacity=".1"/></svg>
+        </div>
+        <div class="body">
+          <h2>Biri Öğretmen uygulaması (TACEV)</h2>
+          <p class="what">LMS öncesinden kalan, yaşlı hocaların online eğitimini takip ettiğimiz panel.</p>
+          <ul><li>Online hocaların takibi</li><li>V1 öğretmen kayıtları</li></ul>
+          <div class="foot"><span class="url">tacev.org.tr/panel2</span><span class="go">Panele git<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M11 5l5 5-5 5"/></svg></span></div>
+        </div>
+      </a>
+
+      <a class="door d2" href="https://www.birlikteiyilik.com/yonetim" target="_blank" rel="noopener">
+        <div class="plate">
+          <div class="ver">V1</div>
+          <span class="tag">Site + yüz yüze</span>
+          <svg viewBox="0 0 200 140" aria-hidden="true"><rect x="20" y="22" width="160" height="110" rx="14" fill="#fff" opacity=".16"/><rect x="34" y="34" width="160" height="110" rx="14" fill="#fff" opacity=".95"/><rect x="34" y="34" width="160" height="20" rx="14" fill="#000" opacity=".08"/><circle cx="48" cy="44" r="3.5" fill="#000" opacity=".25"/><circle cx="60" cy="44" r="3.5" fill="#000" opacity=".25"/><rect x="48" y="66" width="56" height="34" rx="8" fill="currentColor" style="color:var(--c)" opacity=".85"/><rect x="112" y="66" width="68" height="9" rx="4.5" fill="#000" opacity=".14"/><rect x="112" y="82" width="52" height="9" rx="4.5" fill="#000" opacity=".1"/><rect x="48" y="110" width="132" height="9" rx="4.5" fill="#000" opacity=".1"/></svg>
+        </div>
+        <div class="body">
+          <h2>Birlikte İyilik web sitesi</h2>
+          <p class="what">Ana sitenin genel yönetimi, V1 başvuruları ve yüz yüze derslerin takibi.</p>
+          <ul><li>Site yönetimi ve haberler</li><li>V1 başvurular</li><li>Yüz yüze takip, yoklama</li></ul>
+          <div class="foot"><span class="url">birlikteiyilik.com/yonetim</span><span class="go">Panele git<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M11 5l5 5-5 5"/></svg></span></div>
+        </div>
+      </a>
+
+      <a class="door d3" href="https://admin.birlikteiyilik.com" target="_blank" rel="noopener">
+        <div class="plate">
+          <div class="ver">V2</div>
+          <span class="tag">LMS · online</span>
+          <svg viewBox="0 0 200 140" aria-hidden="true"><rect x="20" y="22" width="160" height="110" rx="14" fill="#fff" opacity=".16"/><rect x="34" y="34" width="160" height="110" rx="14" fill="#fff" opacity=".95"/><circle cx="82" cy="88" r="30" fill="none" stroke="#000" stroke-opacity=".1" stroke-width="12"/><path d="M82 58a30 30 0 1 1-28.5 39.3" fill="none" stroke="currentColor" style="color:var(--c)" stroke-width="12" stroke-linecap="round"/><rect x="128" y="64" width="50" height="9" rx="4.5" fill="#000" opacity=".14"/><rect x="128" y="82" width="38" height="9" rx="4.5" fill="#000" opacity=".1"/><rect x="128" y="100" width="44" height="9" rx="4.5" fill="#000" opacity=".1"/></svg>
+        </div>
+        <div class="body">
+          <h2>Biri-LMS Akademi</h2>
+          <p class="what">Yeni online eğitim sisteminin yönetimi: kişiler, sınıflar, takvim, rapor.</p>
+          <ul><li>Genel bakış panosu</li><li>Kişiler, sınıflar, takvim</li><li>LMS başvuruları, rapor</li></ul>
+          <div class="foot"><span class="url">admin.birlikteiyilik.com</span><span class="go">Panele git<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M11 5l5 5-5 5"/></svg></span></div>
+        </div>
+      </a>
+    </div>
+
+    <div class="extra">
+      <h3>Yanında lazım olanlar</h3>
+      <a class="chip" href="https://www.birlikteiyilik.com/yonetim/durum" target="_blank" rel="noopener">Takip paneli</a>
+      <a class="chip" href="https://www.birlikteiyilik.com/yonetim/rehber" target="_blank" rel="noopener">Sistem rehberi</a>
+      <a class="chip" href="https://ekip.birlikteiyilik.com" target="_blank" rel="noopener">Ekip çalışma alanı</a>
+    </div>
+    <p class="note">Her panelin kendi girişi var; bu sayfa yalnız kapıları bir araya toplar, parola tutmaz.</p>
+  </div>
+</main>
+<script>
+{
+  const d = new Date();
+  const el = document.getElementById('date');
+  try { el.textContent = d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) {}
+}
+</script>
+</body>
+</html>
