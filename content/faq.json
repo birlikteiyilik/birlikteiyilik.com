@@ -1,5 +1,26 @@
 [
   {
+    "category": "Akademi hakkında",
+    "questions": [
+      {
+        "q": "Birlikte İyilik Akademi nedir?",
+        "a": "Birlikte İyilik Akademi, çocuklara ve gençlere güzel ahlak, Kur'an-ı Kerim ve değer odaklı eğitim veren bir eğitim kurumudur. Online ve yüz yüze programları vardır. Öğrencinin gelişimi mobil uygulamayla izlenir, veliler düzenli olarak bilgilendirilir."
+      },
+      {
+        "q": "Çocuğum için ücretsiz online Kur'an-ı Kerim dersi alabilir miyim?",
+        "a": "Evet. Çevrim içi akademimizde (akademi.birlikteiyilik.com) 3-8. sınıftaki çocuklar Kur'an-ı Kerim'i ve temel dinî bilgileri bir hocayla, canlı ve görüntülü derslerde öğrenir. Dersler ücretsizdir. Başvuru akademi.birlikteiyilik.com/basvuru adresinden yapılır."
+      },
+      {
+        "q": "Gönüllü öğretmen olarak online ders verebilir miyim?",
+        "a": "Evet. 18 yaşından büyük, Kur'an-ı Kerim'i okuyabilen ve haftada 2-4 saat ayırabilen herkes gönüllü öğretmen olarak başvurabilir. Başvurunun ardından görüşme ve oryantasyon eğitimi yapılır, sonra öğrenciyle eşleştirilirsiniz."
+      },
+      {
+        "q": "Birlikte İyilik Akademi'ye nasıl destek olabilirim?",
+        "a": "Gönüllü öğretmen ya da destekçi olabilir, kurumunuzla iş birliği kurabilir veya bağış yapabilirsiniz. Havale ve EFT hesap bilgileri Bağış sayfasındadır; hesaplar Fahrettin Tacar Eğitim Vakfı adınadır."
+      }
+    ]
+  },
+  {
     "category": "Başvuru",
     "questions": [
       {

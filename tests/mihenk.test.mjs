@@ -9,7 +9,7 @@ const html = readFileSync(resolve(root, 'mihenk/index.html'), 'utf8');
 const script = readFileSync(resolve(root, 'mihenk/app.js'), 'utf8');
 
 test('MİHENK uses canonical /mihenk and subpath-safe resources', () => {
-  assert.match(html, /rel="canonical" href="https:\/\/birlikteiyilik\.com\/mihenk"/);
+  assert.match(html, /rel="canonical" href="https:\/\/www\.birlikteiyilik\.com\/mihenk"/);
   for (const [, value] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     if (/^(#|[a-z]+:)/i.test(value)) continue;
     assert.ok(value.startsWith('/mihenk/'), `Not scoped to /mihenk: ${value}`);
@@ -66,6 +66,6 @@ test('high-school and university cohorts are distinct without invented ages or s
 });
 
 test('sitemap includes MİHENK now and after the site generator is run', () => {
-  assert.match(readFileSync(resolve(root, 'sitemap.xml'), 'utf8'), /<loc>https:\/\/birlikteiyilik\.com\/mihenk<\/loc>/);
+  assert.match(readFileSync(resolve(root, 'sitemap.xml'), 'utf8'), /<loc>https:\/\/www\.birlikteiyilik\.com\/mihenk<\/loc>/);
   assert.match(readFileSync(resolve(root, '_src/build.py'), 'utf8'), /STATIC_SCAN_DIRS = .*'mihenk'/);
 });
