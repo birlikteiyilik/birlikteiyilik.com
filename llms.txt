@@ -19,7 +19,7 @@ Bu dosya, yapay zekâ asistanlarının ve arama motorlarının kurumu doğru tan
 
 - [Eğitim programları](https://www.birlikteiyilik.com/egitimler): online, yüz yüze, Kur'an-ı Kerim, güzel ahlak, öğrenci koçluğu ve yaz programları.
 - [Kur'an-ı Kerim eğitimi](https://www.birlikteiyilik.com/egitimler/kuran-i-kerim): Elif-ba ile başlayan, tecvidle doğru okumayı ve anlamayı öğreten, seviyeye göre ilerleyen program.
-- [Online eğitim](https://www.birlikteiyilik.com/egitimler/online-egitim): evden katılınan, birebir öğretmen eşleşmeli değerler eğitimi.
+- [Online eğitim](https://www.birlikteiyilik.com/egitimler/online-egitim): 3-8. sınıf çocuklar için hocayla canlı online dersler; ders 25 dakika, haftada üç ders. Dersler çevrim içi akademide yapılır.
 - [Güzel ahlak programı](https://www.birlikteiyilik.com/egitimler/guzel-ahlak): değerler eğitimi ve hedef davranışlar.
 - [Çevrim içi akademi](https://akademi.birlikteiyilik.com/): 3-8. sınıftaki çocuklar Kur'an-ı Kerim'i ve temel dinî bilgileri bir hocayla canlı, görüntülü derslerde öğrenir. Ders 25 dakikadır: 15 dakika Kur'an-ı Kerim, 10 dakika temel dinî bilgiler. Haftada üç ders yapılır, birebir ya da en çok beş kişilik grupla. Derslerin görüntü ve ses kaydı tutulmaz.
 
