@@ -2,19 +2,19 @@
   {
     "id": "online-egitim",
     "title": "Online Eğitim",
-    "short": "Çevrim içi ortamda, evden erişilebilir değerler eğitimi programı.",
+    "short": "3-8. sınıf çocuklar için hocayla canlı online Kur'an-ı Kerim ve temel dinî bilgiler dersi.",
     "icon": "📚",
-    "description": "Online eğitim programımız, coğrafi engel tanımadan her ailenin çocuğuna değer odaklı eğitim sunmayı amaçlar. Haftalık düzenli dersler, birebir takip ve veli bilgilendirmesi ile süreç yönetilir.",
-    "target": "8-14 yaş arası öğrenciler",
+    "description": "Online eğitim programımız, coğrafi engel tanımadan her ailenin çocuğuna değer odaklı eğitim sunmayı amaçlar. Dersler çevrim içi akademimizde (akademi.birlikteiyilik.com) yapılır. Her derste bir hoca çocukla canlı ve görüntülü çalışır. Bir ders 25 dakikadır: önce 15 dakika Kur'an-ı Kerim, ardından 10 dakika temel dinî bilgiler.",
+    "target": "3-8. sınıf öğrencileri",
     "model": "Çevrim İçi",
-    "duration": "Dönemlik (16 hafta)",
+    "duration": "Haftada 3 ders, yaklaşık 32 hafta",
     "features": [
-      "Haftalık düzenli online dersler",
-      "Birebir öğrenci-öğretmen eşleşmesi",
-      "Kur'an-ı Kerim okuma ve anlama",
-      "Güzel ahlak ve değerler müfredatı",
-      "Uygulama üzerinden veli takibi",
-      "Dönem sonu değerlendirme raporu"
+      "Haftada üç ders, her biri 25 dakika",
+      "Hocayla canlı ve görüntülü ders",
+      "Birebir ya da en çok beş kişilik grup",
+      "Elifbâ ile başlayıp Kur'an-ı Kerim'i yüzünden okumaya geçiş",
+      "Temel dinî bilgiler: akaid; fıkıh, ahlak ve siyer hazırlanıyor",
+      "Derslerin görüntü ve ses kaydı tutulmaz"
     ],
     "process": [
       "Online başvuru formunu doldurun",
@@ -32,7 +32,7 @@
       },
       {
         "q": "Hangi platform kullanılıyor?",
-        "a": "Dersler Zoom veya benzeri bir video konferans aracı üzerinden yapılır."
+        "a": "Dersler akademi.birlikteiyilik.com üzerinden yapılır. Görüntülü görüşme ve ders aynı ekranda açılır; uygulama indirmek gerekmez, akademi tarayıcıdan açılır."
       },
       {
         "q": "Başvuru ücretsiz mi?",
