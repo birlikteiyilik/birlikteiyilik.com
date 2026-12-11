@@ -24,6 +24,31 @@
 .archive-topic-nav button.active { border-color: var(--green); }
 .archive-topic-nav strong { font-family: var(--sans); font-size: 13px; font-weight: 600; line-height: 1.3; }
 .archive-topic-number { color: var(--green); font-size: 11px; font-weight: 750; letter-spacing: .04em; }
+/* Book search: a box in the choices row, results in a panel under it (same on desktop and phone). */
+.archive-book-controls { position: relative; z-index: 15; } /* sonuç paneli kitap araç çubuğunun (10) üstünde açılsın */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.book-search { position: relative; flex: 0 1 320px; min-width: 200px; }
+.book-search-field { display: flex !important; align-items: center; gap: 8px !important; height: 40px; padding: 0 12px; border: 1px solid var(--line-dark); border-radius: 8px; background: #fff; color: var(--muted); }
+.book-search-field:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+.book-search-field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; }
+.book-search-field input::-webkit-search-cancel-button { cursor: pointer; }
+.book-search-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: min(520px, calc(100vw - 32px)); max-height: min(64vh, 560px); display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 18px 40px -12px rgba(20, 40, 30, .28); overflow: hidden; }
+.book-search-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; }
+.book-search-scope { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.book-search-scope button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--green); font: inherit; font-size: 12px; cursor: pointer; }
+.book-search-scope button[aria-pressed="true"] { background: var(--green); color: #fff; }
+.book-search-panel ul { margin: 0; padding: 6px; overflow-y: auto; list-style: none; }
+.book-search-panel li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+.book-search-panel li.active { background: var(--green-soft); }
+.book-search-panel li strong { color: var(--ink); font-size: 14px; font-weight: 650; line-height: 1.3; }
+.book-search-meta { color: var(--green); font-size: 11.5px; font-weight: 600; }
+.book-search-snippet { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.book-search-snippet mark { padding: 0 1px; border-radius: 2px; background: #f6e7a8; color: var(--ink); }
+.book-search-empty { margin: 0; padding: 14px; color: var(--muted); font-size: 13px; }
+@media (max-width: 680px) {
+  .book-search { flex: 1 1 100%; order: 10; }
+  .book-search-panel { width: 100%; max-height: 58dvh; }
+}
 .reader-toolbar-extra { grid-column: 1; justify-self: start; }
 .reader-page-select select { width: auto; min-width: 68px; }
 @media (max-width: 680px) { .reader-page-select select { min-width: 64px; } }

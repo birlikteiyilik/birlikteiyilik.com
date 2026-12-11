@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { bandForGrade, type ArchiveData } from "./lesson-guide";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ArchiveData } from "./lesson-guide";
 import { readableArchivePages } from "./archive-pages";
 import { archiveWeeks, weekAtPage } from "./archive-weeks";
 import { renderArchiveLeaf } from "./archive-leaf";
 import { FlipbookPanel, type FlipbookPanelHandle } from "./FlipbookPanel";
 import type { Book } from "./books";
+import { BookSearch } from "./BookSearch";
+import { archiveSource, searchArchive, type ArchiveHit } from "./book-search";
 
 export const archiveBookTitle = "Çocuklar ve Gençler İçin Temel Dini Bilgiler";
 const grades = [3, 4, 5, 6, 7, 8];
@@ -44,13 +46,8 @@ export function CurriculumPortal({ onHomeHref }: { onHomeHref: string }) {
       .catch(() => setError("Kaynak arşivi yüklenemedi. Lütfen sayfayı yenileyin."));
   }, []);
 
-  const source = useMemo(() => {
-    if (!archive) return null;
-    const band = bandForGrade(grade);
-    const plan = archive.plans[band]?.[String(month)];
-    const sourceBand = plan?.isExtended ? "7-8" : band;
-    return archive.documents.find((item) => item.kind === "content" && item.month === month && item.band === sourceBand) || null;
-  }, [archive, grade, month]);
+  const source = useMemo(() => (archive ? archiveSource(archive, grade, month) : null), [archive, grade, month]);
+  const [allGrades, setAllGrades] = useState(false);
 
   const pages = useMemo(() => readableArchivePages(source?.pages || []), [source]);
   const weeks = useMemo(() => archiveWeeks(pages), [pages]);
@@ -95,6 +92,18 @@ export function CurriculumPortal({ onHomeHref }: { onHomeHref: string }) {
     setStart({ week: 1, page: 0 });
   };
 
+  const search = useCallback((query: string) => (archive ? searchArchive(archive, query, allGrades ? grades : [grade]) : []), [archive, allGrades, grade]);
+
+  /** Opens a search result: the same book turns to the page, another grade or month opens at it. */
+  const openHit = (hit: ArchiveHit) => {
+    const nextGrade = hit.grades.includes(grade) ? grade : hit.grade;
+    if (nextGrade === grade && hit.month === month) { panelRef.current?.goTo(hit.position); return; }
+    setGrade(nextGrade);
+    setMonth(hit.month);
+    setPage(0);
+    setStart({ week: 1, page: hit.position });
+  };
+
   const openWeek = (week: number) => {
     const target = weeks.find((item) => item.week === week);
     if (target) panelRef.current?.goTo(target.startPage);
@@ -117,6 +126,16 @@ export function CurriculumPortal({ onHomeHref }: { onHomeHref: string }) {
             {months.map((value) => <option key={value} value={value}>{value}. Ay</option>)}
           </select>
         </label>
+        <BookSearch
+          label="Kitapta ara" placeholder="Konu ya da kelime ara" search={search} onPick={openHit} disabled={!archive}
+          version={`${allGrades}-${grade}`}
+          scope={
+            <span className="book-search-scope" role="group" aria-label="Arama kapsamı">
+              <button type="button" aria-pressed={!allGrades} onClick={() => setAllGrades(false)}>{grade}. Sınıf</button>
+              <button type="button" aria-pressed={allGrades} onClick={() => setAllGrades(true)}>Tüm sınıflar</button>
+            </span>
+          }
+        />
         {missingPages.length > 0 && <p className="archive-book-note" role="note">Özgün dosyada metni bulunmayan sayfalar: {missingPages.join(", ")}.</p>}
       </section>
       <div className="archive-book-body">
