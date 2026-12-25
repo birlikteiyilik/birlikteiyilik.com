@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Ortak /biri · Birlikte İyilik</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-square.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&display=swap">
+<!--
+  Çevrimiçi /biri: yapay zekâ yardımcılarının ortak bilgisi. Bu dosyada bilgi ya da anahtar YOKTUR
+  (depo herkese açık); içerik /api/bia-biri üzerinden yalnızca yönetici oturumuna gelir.
+-->
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f0e4,#17140f); --card:light-dark(#fffaf1,#211d16); --ink:light-dark(#26241f,#efe6d2);
+  --muted:light-dark(#6f6658,#a89d88); --line:light-dark(#e6dcc8,#3a3328); --gold:light-dark(#8a6418,#d9b66a);
+  --ok:light-dark(#1f7a44,#7fcf9b); --err:light-dark(#9b2226,#e58a7f); --kod:light-dark(#f1e7d4,#15120d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 80px}
+.ust{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;font-size:14px}
+a{color:var(--gold)} .ust a{color:var(--muted)}
+h1{font:600 clamp(32px,5vw,46px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font:600 28px/1.1 "Cormorant Garamond",Georgia,serif;margin:0}
+h3{font-size:16px;margin:0}
+.lead{color:var(--muted);margin:0 0 24px;max-width:64ch}
+section{margin-top:36px;display:grid;gap:14px}
+.kutu{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px}
+.liste{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.liste>li{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line)}
+.liste>li:first-child{border-top:0}
+.liste .bilgi{flex:1 1 320px;display:grid;gap:2px}
+.alt{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.kalan{color:var(--gold);font-size:14px;overflow-wrap:anywhere}
+.satir{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+label.yan{display:inline-flex;gap:8px;align-items:center;min-height:44px;color:var(--ink);font-size:15px}
+label.yan input{width:18px;height:18px;accent-color:var(--gold)}
+input[type=text],textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:52vh;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+button{font:inherit;cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);white-space:nowrap}
+button.ana{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button.sil{color:var(--err)}
+button:disabled{opacity:.5;cursor:not-allowed}
+:is(button,a,input,textarea,summary):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+pre{margin:0;padding:12px 14px;background:var(--kod);border:1px solid var(--line);border-radius:10px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow-y:auto}
+.not{font-size:14px;color:var(--muted);margin:0}
+.not.hata{color:var(--err)}
+.adim{display:grid;gap:8px}
+.adim .satir{justify-content:space-between;align-items:center}
+.gizli{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;max-width:min(560px,92vw);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ust"><a href="/yonetim/panel.html">← Yönetim paneli</a><span id="kim"></span></div>
+  <h1>Ortak /biri</h1>
+  <p class="lead">Birlikte çalışanların yapay zekâ yardımcıları kuralları ve son durumu buradan okur, iş bitince buraya yazar. Bilgi cihazlarda durmaz.</p>
+  <p class="not" id="durum">Yükleniyor…</p>
+
+  <div id="icerik" class="gizli">
+    <section aria-labelledby="hBaglanti">
+      <h2 id="hBaglanti">Bağlantı</h2>
+      <ul class="liste" id="anahtarlar"></ul>
+      <div class="kutu">
+        <p class="not">Kurulum metnini birlikte çalışan herkes kendi yapay zekâsına yapıştırır; bağlantıyı o kurar. Metin gizli anahtarı taşır, başkasına verme. Sızarsa bağlantıyı iptal edip yeni metin oluştur.</p>
+        <button class="ana" type="button" id="kurulumOlustur" style="justify-self:start">Yeni kurulum metni oluştur</button>
+        <div class="adim gizli" id="kurulum" tabindex="-1">
+          <div class="satir"><h3>Yapay zekâya yapıştır</h3><button type="button" id="kurulumKopyala">Kopyala</button></div>
+          <pre id="kurulumMetni"></pre>
+          <p class="not">Bu metin yalnızca şimdi görünür.</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="hIsler">
+      <h2 id="hIsler">Son işler</h2>
+      <ul class="liste" id="isler"></ul>
+      <button type="button" id="islerHepsi" class="gizli" style="justify-self:start">Hepsini göster</button>
+    </section>
+
+    <section aria-labelledby="hBelgeler">
+      <h2 id="hBelgeler">Belgeler</h2>
+      <ul class="liste" id="belgeler"></ul>
+      <div class="satir">
+        <button type="button" id="yeniBelge">Yeni belge</button>
+        <button type="button" id="aktarDugme">Dosyadan aktar</button>
+        <input type="file" id="aktarDosya" accept="application/json,.json" class="gizli" aria-label="Aktarılacak dosya">
+      </div>
+      <form class="kutu gizli" id="duzenle" tabindex="-1">
+        <h3 id="dBaslikUst"></h3>
+        <div class="satir">
+          <label style="flex:1 1 180px">Belge adı<input type="text" id="dId" maxlength="60" required></label>
+          <label style="flex:2 1 260px">Başlık<input type="text" id="dBaslik" maxlength="120" required></label>
+        </div>
+        <label>Özet (listede görünür: hangi iş için okunur)<input type="text" id="dOzet" maxlength="300"></label>
+        <label>Metin<textarea id="dMetin" required spellcheck="false"></textarea></label>
+        <label class="yan"><input type="checkbox" id="dKilit"> Kilitli: yapay zekâlar değiştiremez, yalnızca bu sayfadan değişir</label>
+        <p class="not" id="dNot"></p>
+        <div class="satir"><button class="ana" type="submit">Kaydet</button><button type="button" id="dVazgec">Kapat</button></div>
+        <details id="dGecmisKutu"><summary>Önceki sürümler</summary><ul class="liste" id="dGecmis" style="margin-top:10px"></ul></details>
+      </form>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const API = "/api/bia-biri";
+const $ = id => document.getElementById(id);
+const st = { token: sessionStorage.getItem("biaToken") || "", veri: null, acik: null, hepsi: false };
+const bicim = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const tarih = iso => iso ? bicim.format(new Date(iso)) : "";
+let zaman;
+function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(zaman); zaman = setTimeout(() => t.classList.remove("on"), 5000); }
+function el(ad, ozellik = {}, ...cocuk){ const e = Object.assign(document.createElement(ad), ozellik); e.append(...cocuk.filter(c => c !== null && c !== undefined)); return e; }
+
+async function api(govde, sorgu = ""){
+  const r = await fetch(API + sorgu, { method: govde ? "POST" : "GET", cache: "no-store",
+    headers: { Authorization: "Bearer " + st.token, ...(govde ? { "Content-Type": "application/json" } : {}) },
+    body: govde ? JSON.stringify(govde) : undefined });
+  const veri = await r.json().catch(() => ({}));
+  if (r.status === 401) { girisGerekli(); throw new Error(veri.error || "Oturum gerekli"); }
+  if (!r.ok) throw new Error(veri.error || "İstek başarısız");
+  return veri;
+}
+function girisGerekli(){
+  $("icerik").classList.add("gizli"); $("durum").classList.remove("gizli");
+  $("durum").replaceChildren("Bu sayfa için yönetim girişi gerekli. ", el("button", { type: "button", className: "ana", textContent: "Yönetim girişine git",
+    onclick(){ sessionStorage.setItem("biaDonus", "/yonetim/biri"); location.href = "/yonetim/"; } }));
+}
+// İkinci tıklamada çalışır: yanlışlıkla iptal ve geri dönüşü önler.
+function emin(dugme, soru, is){
+  const ilk = dugme.textContent; let hazir = false;
+  dugme.addEventListener("click", async () => {
+    if (!hazir) { hazir = true; dugme.textContent = soru; setTimeout(() => { hazir = false; dugme.textContent = ilk; }, 4000); return; }
+    dugme.disabled = true;
+    try { await is(); } catch (e) { toast(e.message); dugme.disabled = false; }
+  });
+  return dugme;
+}
+const satir = (ust, altlar, ...dugmeler) => el("li", {}, el("div", { className: "bilgi" }, el("strong", { textContent: ust }), ...altlar.filter(a => a && a[0]).map(([t, c]) => el("span", { className: c || "alt", textContent: t }))), el("div", { className: "satir" }, ...dugmeler));
+const bos = t => el("li", {}, el("span", { className: "alt", textContent: t }));
+
+/* ---------- Kurulum metni ---------- */
+$("kurulumOlustur").addEventListener("click", async e => {
+  e.target.disabled = true;
+  try { $("kurulumMetni").textContent = (await api({ action: "kurulum-olustur" })).metin; $("kurulum").classList.remove("gizli"); $("kurulum").focus(); await yenile(); }
+  catch (x) { toast(x.message); }
+  e.target.disabled = false;
+});
+$("kurulumKopyala").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("kurulumMetni").textContent); toast("Kopyalandı. Yapay zekâya yapıştır."); }
+  catch (e) { getSelection().selectAllChildren($("kurulumMetni")); toast("Kopyalanamadı. Metin seçildi, Ctrl+C ya da ⌘C ile kopyala."); }
+});
+
+/* ---------- Listeler ---------- */
+const DURUM = { suruyor: "Sürüyor", yarim: "Yarım kaldı", bitti: "Bitti" };
+function ciz(){
+  const { anahtarlar, isler, belgeler } = st.veri;
+  $("anahtarlar").replaceChildren(...(anahtarlar.length ? anahtarlar.map(a => {
+    const kisiler = Object.entries(a.kisiler || {});
+    return satir(kisiler.length ? kisiler.map(([ad]) => ad).join(", ") : "Henüz kimse bağlanmadı", [[kisiler.map(([ad, son]) => `${ad} son bağlantı: ${tarih(son)}`).join(" · ")], [`Kurulum metni: ${tarih(a.olusturuldu)}`]],
+      emin(el("button", { type: "button", className: "sil", textContent: "İptal et" }), "Eminim, iptal et", async () => { await api({ action: "anahtar-iptal", id: a.id }); toast("Bağlantı iptal edildi."); await yenile(); }));
+  }) : [bos("Henüz bağlantı yok.")]));
+  const goster = st.hepsi ? isler : isler.slice(0, 8);
+  $("isler").replaceChildren(...(goster.length ? goster.map(k => satir(`#${k.no} ${k.is}`, [[`${DURUM[k.durum] || k.durum} · ${k.kisi} · ${tarih(k.guncellendi)}`], [k.ozet !== k.is && k.ozet], [k.kalan && "Kalan: " + k.kalan, "kalan"]])) : [bos("Henüz iş kaydı yok.")]));
+  $("islerHepsi").classList.toggle("gizli", st.hepsi || isler.length <= 8);
+  $("belgeler").replaceChildren(...(belgeler.length ? belgeler.map(b => satir(b.baslik + (b.kilitli ? " (kilitli)" : ""), [[b.ozet], [`${b.id} · ${b.guncelleyen} · ${tarih(b.guncellendi)}`]],
+    el("button", { type: "button", textContent: "Aç", onclick: () => belgeAc(b.id).catch(e => toast(e.message)) }))) : [bos("Henüz belge yok. Hazırlanan dosyayı “Dosyadan aktar” ile yükle.")]));
+}
+$("islerHepsi").addEventListener("click", () => { st.hepsi = true; ciz(); });
+
+/* ---------- Belge ---------- */
+function formuDoldur(b, gecmis){
+  st.acik = b; $("duzenle").classList.remove("gizli"); $("dBaslikUst").textContent = b.surum ? b.baslik : "Yeni belge";
+  $("dId").value = b.id || ""; $("dId").readOnly = Boolean(b.surum); $("dBaslik").value = b.baslik || ""; $("dOzet").value = b.ozet || "";
+  $("dMetin").value = b.metin || ""; $("dKilit").checked = Boolean(b.kilitli);
+  $("dNot").className = "not"; $("dNot").textContent = b.surum ? `Sürüm ${b.surum} · ${b.guncelleyen} · ${tarih(b.guncellendi)}` : "";
+  $("dGecmisKutu").classList.toggle("gizli", !gecmis.length);
+  $("dGecmis").replaceChildren(...gecmis.map(g => satir(`Sürüm ${g.surum}`, [[`${g.guncelleyen} · ${tarih(g.guncellendi)} · ${g.uzunluk} karakter`]],
+    el("button", { type: "button", textContent: "Metnini gör", async onclick(){ try { const { belge } = await api(null, `?belge=${encodeURIComponent(b.id)}&surum=${g.surum}`); $("dMetin").value = belge.metin; $("dNot").textContent = `Sürüm ${g.surum} metni gösteriliyor. Kaydedersen güncel metnin yerine geçer.`; } catch (e) { toast(e.message); } } }),
+    emin(el("button", { type: "button", textContent: "Bu sürüme dön" }), "Eminim, dön", async () => { await api({ action: "surume-don", id: b.id, surum: g.surum }); toast(`Sürüm ${g.surum} geri getirildi.`); await yenile(); await belgeAc(b.id); }))));
+  $("duzenle").focus();
+}
+async function belgeAc(id){ const { belge, gecmis } = await api(null, "?belge=" + encodeURIComponent(id)); formuDoldur(belge, gecmis); }
+$("yeniBelge").addEventListener("click", () => formuDoldur({}, []));
+$("dVazgec").addEventListener("click", () => $("duzenle").classList.add("gizli"));
+$("duzenle").addEventListener("submit", async e => {
+  e.preventDefault(); const d = e.submitter; d.disabled = true;
+  try {
+    const id = $("dId").value;
+    await api({ action: "belge-kaydet", id, baslik: $("dBaslik").value, ozet: $("dOzet").value, metin: $("dMetin").value, kilitli: $("dKilit").checked, surum: st.acik.surum });
+    toast("Belge kaydedildi."); await yenile(); await belgeAc(id);
+  } catch (x) { $("dNot").className = "not hata"; $("dNot").textContent = x.message; }
+  d.disabled = false;
+});
+$("aktarDugme").addEventListener("click", () => $("aktarDosya").click());
+$("aktarDosya").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    let veri; try { veri = JSON.parse(await f.text()); } catch (x) { throw new Error("Bu dosya okunamadı. Hazırlanan .json dosyasını seç."); }
+    const r = await api({ action: "ice-aktar", belgeler: veri.belgeler });
+    toast(`${r.eklenen.length} belge eklendi${r.atlanan.length ? `, ${r.atlanan.length} belge zaten vardı` : ""}.`);
+  } catch (x) { toast(x.message); }
+  yenile().catch(x => toast(x.message));
+});
+
+async function yenile(){
+  st.veri = await api(); $("kim").textContent = st.veri.kullanici || "";
+  $("durum").classList.add("gizli"); $("icerik").classList.remove("gizli"); ciz();
+}
+if (!st.token) girisGerekli();
+else yenile().catch(e => { if (st.token && $("durum").textContent === "Yükleniyor…") $("durum").textContent = "Sayfa açılamadı: " + e.message; });
+}
+</script>
+</body>
+</html>

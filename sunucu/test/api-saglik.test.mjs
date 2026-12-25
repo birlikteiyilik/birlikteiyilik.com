@@ -179,3 +179,17 @@ test('gövde sınırı: başvurular 1 MB, haberler 8 MB (5 MB görselin base64 h
   assert.equal((await stubApp.request('/api/bia-news', { method: 'POST', body: 'z'.repeat(8 * MB + 1) })).status, 413);
   assert.equal(seen.length, 2, 'sınırı aşan istekler işleyiciye ulaşmaz');
 });
+
+test('çevrimiçi /biri: yönetim ucu ve MCP ucu yetkisiz kapalıdır; sayfası /yonetim/biri', async () => {
+  const yetkisiz = await realApp.request('/api/bia-biri');
+  assert.equal(yetkisiz.status, 401);
+  assert.equal(yetkisiz.headers['cache-control'], 'no-store');
+  const mcp = await realApp.request('/api/biri-mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"ping"}' });
+  assert.equal(mcp.status, 401);
+  assert.equal((await realApp.request('/api/biri-mcp')).status, 405);
+  const uzantili = await realApp.request('/api/biri-mcp.js');
+  assert.equal(uzantili.headers.location, '/api/biri-mcp');
+  const sayfa = await realApp.request('/yonetim/biri');
+  assert.equal(sayfa.status, 200);
+  assert.match(sayfa.headers['x-robots-tag'] || '', /noindex/);
+});
