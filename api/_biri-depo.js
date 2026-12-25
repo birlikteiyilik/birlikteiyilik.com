@@ -151,6 +151,25 @@ export function belgeYaz({ id, baslik, ozet, metin, kilitli, surum }, kisi, sece
   }, secenek);
 }
 
+/** Yalnızca olmayan belgeleri ekler; var olana dokunmaz. */
+export async function belgeleriEkle(belgeler, kisi) {
+  if (!Array.isArray(belgeler) || !belgeler.length || belgeler.length > 100) throw new BiriHatasi('Dosyada 1-100 belge olmalı.');
+  const eklenen = [];
+  const atlanan = [];
+  for (const b of belgeler) {
+    if (!b || typeof b !== 'object') throw new BiriHatasi('Dosyadaki bir belge geçersiz.');
+    if (await belgeBul(b.id)) { atlanan.push(b.id); continue; }
+    try {
+      await belgeYaz({ id: b.id, baslik: b.baslik, ozet: b.ozet, metin: b.metin, kilitli: b.kilitli === true }, kisi, { yonetici: true });
+    } catch (error) {
+      if (error instanceof BiriHatasi) throw new BiriHatasi(`"${b.id}" eklenemedi: ${error.message} Önce eklenen: ${eklenen.length}.`, error.status);
+      throw error;
+    }
+    eklenen.push(b.id);
+  }
+  return { eklenen, atlanan };
+}
+
 export function belgeDuzenle({ id, eski, yeni }, kisi) {
   metinDenetle(eski, 'Eski metin', BELGE_SINIRI, { zorunlu: true });
   metinDenetle(yeni, 'Yeni metin', BELGE_SINIRI);
@@ -247,18 +266,15 @@ async function anahtarlariDegistir(degistir) {
   throw new BiriHatasi('Anahtarlar şu an yazılamadı, birazdan yeniden dene.', 409);
 }
 
-/** Yeni anahtar üretir. Anahtarın kendisi yalnızca bu yanıtta görünür. */
-export async function anahtarOlustur({ kisi, ad }, olusturan) {
-  const kimlik = kimlikDenetle(kisi);
-  if (kimlik.includes('/')) throw new BiriHatasi('Kişi kısa adında "/" olamaz.');
-  const gorunen = metinDenetle(ad, 'Ad', 60, { zorunlu: true }).trim();
+/** Yeni anahtar üretir. Anahtarın kendisi yalnızca bu dönüşte vardır. */
+export async function anahtarOlustur(olusturan) {
   const anahtar = `biri_${randomBytes(32).toString('base64url')}`;
-  const kayit = { id: randomBytes(6).toString('hex'), kisi: kimlik, ad: gorunen, ozet: ozetle(anahtar).toString('hex'), olusturuldu: simdi(), olusturan, sonKullanim: null };
+  const kayit = { id: randomBytes(6).toString('hex'), ozet: ozetle(anahtar).toString('hex'), olusturuldu: simdi(), olusturan, kisiler: {} };
   await anahtarlariDegistir((liste) => {
-    if (liste.length >= 20) throw new BiriHatasi('En fazla 20 anahtar olabilir. Kullanılmayanı iptal et.');
+    if (liste.length >= 5) throw new BiriHatasi('En fazla 5 anahtar olabilir. Kullanılmayanı iptal et.');
     return [...liste, kayit];
   });
-  return { anahtar, kisi: kimlik, ad: gorunen };
+  return anahtar;
 }
 
 export async function anahtarIptal(id) {
@@ -268,16 +284,24 @@ export async function anahtarIptal(id) {
   });
 }
 
-export async function anahtarDogrula(anahtar) {
+const HARFLER = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
+/** Bağlananın kendi bildirdiği kısa ad (X-Biri-Kisi). Yetki vermez, yalnızca kimin yazdığını gösterir. */
+export function kisiAdi(deger) {
+  return String(deger || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, (h) => HARFLER[h]).replace(/[^a-z0-9]+/g, '-').slice(0, 30).replace(/^-+|-+$/g, '') || 'adsiz';
+}
+
+export async function anahtarDogrula(anahtar, kisi) {
   if (typeof anahtar !== 'string' || !/^biri_[A-Za-z0-9_-]{43}$/.test(anahtar)) return null;
   const ozet = ozetle(anahtar);
   const { records } = await loadArchive(ANAHTAR_ARSIVI);
   const bulunan = records.find((k) => timingSafeEqual(Buffer.from(k.ozet, 'hex'), ozet));
   if (!bulunan) return null;
-  if (!bulunan.sonKullanim || Date.now() - Date.parse(bulunan.sonKullanim) > KULLANIM_ARALIGI) {
-    // Son kullanım bilgisi en iyi çabayla yazılır; yazılamazsa istek yine de sürer.
-    await anahtarlariDegistir((liste) => (liste.some((k) => k.id === bulunan.id)
-      ? liste.map((k) => (k.id === bulunan.id ? { ...k, sonKullanim: simdi() } : k)) : null)).catch(() => {});
+  const ad = kisiAdi(kisi);
+  const son = bulunan.kisiler?.[ad];
+  if (!son || Date.now() - Date.parse(son) > KULLANIM_ARALIGI) {
+    // Son bağlantı bilgisi en iyi çabayla yazılır; yazılamazsa istek yine de sürer. En fazla 20 ad tutulur.
+    await anahtarlariDegistir((liste) => (liste.some((k) => k.id === bulunan.id) ? liste.map((k) => (k.id === bulunan.id
+      ? { ...k, kisiler: Object.fromEntries(Object.entries({ ...k.kisiler, [ad]: simdi() }).sort((a, b) => b[1].localeCompare(a[1])).slice(0, 20)) } : k)) : null)).catch(() => {});
   }
-  return { kisi: bulunan.kisi, ad: bulunan.ad };
+  return ad;
 }

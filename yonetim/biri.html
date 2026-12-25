@@ -65,23 +65,17 @@ pre{margin:0;padding:12px 14px;background:var(--kod);border:1px solid var(--line
   <p class="not" id="durum">Yükleniyor…</p>
 
   <div id="icerik" class="gizli">
-    <section aria-labelledby="hAnahtar">
-      <h2 id="hAnahtar">Kimler bağlı</h2>
+    <section aria-labelledby="hBaglanti">
+      <h2 id="hBaglanti">Bağlantı</h2>
       <ul class="liste" id="anahtarlar"></ul>
-      <form class="kutu" id="yeniForm">
-        <h3>Yeni kişi bağla</h3>
-        <div class="satir">
-          <label style="flex:1 1 200px">Görünen ad<input type="text" id="yAd" maxlength="60" required placeholder="Uğur"></label>
-          <label style="flex:1 1 200px">Kısa ad (küçük harf, Türkçe karaktersiz)<input type="text" id="yKisi" maxlength="40" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="ugur"></label>
-          <button class="ana" type="submit">Anahtar oluştur</button>
+      <div class="kutu">
+        <p class="not">Kurulum metnini birlikte çalışan herkes kendi yapay zekâsına yapıştırır; bağlantıyı o kurar. Metin gizli anahtarı taşır, başkasına verme. Sızarsa bağlantıyı iptal edip yeni metin oluştur.</p>
+        <button class="ana" type="button" id="kurulumOlustur" style="justify-self:start">Yeni kurulum metni oluştur</button>
+        <div class="adim gizli" id="kurulum" tabindex="-1">
+          <div class="satir"><h3>Yapay zekâya yapıştır</h3><button type="button" id="kurulumKopyala">Kopyala</button></div>
+          <pre id="kurulumMetni"></pre>
+          <p class="not">Bu metin yalnızca şimdi görünür.</p>
         </div>
-      </form>
-      <div class="kutu gizli" id="kurulum" tabindex="-1">
-        <h3 id="kBaslik"></h3>
-        <p class="not">Anahtar yalnızca şimdi görünür. Sayfadan ayrılmadan 1. adımı kopyala; kaybolursa iptal edip yenisini oluştur. Anahtarı yalnızca kendi kişisine, güvenli bir yoldan ilet.</p>
-        <div class="satir" role="group" aria-label="Yapay zekâ"><button type="button" data-arac="claude">Claude Code</button><button type="button" data-arac="codex">Codex</button></div>
-        <div class="adim"><div class="satir"><h3 id="k1Baslik"></h3><button type="button" data-kopya="k1">Kopyala</button></div><pre id="k1"></pre></div>
-        <div class="adim"><div class="satir"><h3>2. Yapay zekâya yapıştır</h3><button type="button" data-kopya="k2">Kopyala</button></div><pre id="k2"></pre></div>
       </div>
     </section>
 
@@ -121,7 +115,7 @@ pre{margin:0;padding:12px 14px;background:var(--kod);border:1px solid var(--line
 {
 const API = "/api/bia-biri";
 const $ = id => document.getElementById(id);
-const st = { token: sessionStorage.getItem("biaToken") || "", veri: null, acik: null, hepsi: false, yeni: null, arac: "claude" };
+const st = { token: sessionStorage.getItem("biaToken") || "", veri: null, acik: null, hepsi: false };
 const bicim = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const tarih = iso => iso ? bicim.format(new Date(iso)) : "";
 let zaman;
@@ -156,63 +150,26 @@ const satir = (ust, altlar, ...dugmeler) => el("li", {}, el("div", { className: 
 const bos = t => el("li", {}, el("span", { className: "alt", textContent: t }));
 
 /* ---------- Kurulum metni ---------- */
-const ISARETCI = `---
-name: biri
-description: Birlikte İyilik sistemlerinin (ana site, Biri-LMS, ekip, sunucu, yayın, dersler) çevrimiçi ortak bilgisi. Kullanıcı /biri yazdığında ya da bu projelerde bir şey değiştirmek, bulmak, denemek, yayınlamak istediğinde MUTLAKA kullan.
----
-
-# /biri
-
-Bilgi bu dosyada durmaz, biri adlı MCP sunucusundadır. Bu dosyayı güncelleme.
-
-1. Her işin başında biri_basla aracını çağır. Bir şey değiştireceksen işi bir cümleyle yaz.
-2. Dönen kurallara uy, işine yarayan belgeleri biri_oku ile aç. Başkasının süren işine dokunma.
-3. İş bitince ya da yarım kalınca biri_bitir çağır. Kalıcı bir şey değiştiyse ilgili belgeyi biri_duzenle ile düzelt ve kullanıcıya ne yazdığını söyle.
-4. Araçlar yoksa ya da bağlantı kurulamıyorsa kullanıcıya söyle. Eski bilgiyle canlıda değişiklik yapma.`;
-function kurulumYaz(){
-  const { anahtar, ad, kisi } = st.yeni, adres = location.origin + "/api/biri-mcp", claude = st.arac === "claude";
-  $("kBaslik").textContent = `${ad} için kurulum`;
-  document.querySelectorAll("[data-arac]").forEach(b => { const s = b.dataset.arac === st.arac; b.classList.toggle("ana", s); b.setAttribute("aria-pressed", s); });
-  $("k1Baslik").textContent = claude ? "1. Terminale yapıştır, Enter'a bas" : "1. ~/.codex/config.toml dosyasının sonuna ekle";
-  $("k1").textContent = claude
-    ? `claude mcp add --scope user --transport http biri ${adres} --header "Authorization: Bearer ${anahtar}"`
-    : `[mcp_servers.biri]\nurl = "${adres}"\nhttp_headers = { Authorization = "Bearer ${anahtar}" }`;
-  const klasor = claude ? "~/.claude/skills/biri" : "~/.codex/skills/biri";
-  $("k2").textContent = `Birlikte İyilik projelerinde birlikte çalıştığım kişiyle ortak, çevrimiçi bir bilgi kaynağı kullanıyoruz. Bilgi "biri" adlı MCP sunucusunda duruyor, bağlantısını az önce ekledim. Şunları yap:
-
-1. biri_basla aracını boş girdiyle çağır. Çalışıyorsa kimin adıyla bağlandığımı söyle. Araç görünmüyorsa uygulamayı yeniden başlatmamı iste ve burada dur.
-2. ${klasor}/SKILL.md dosyasını aşağıdaki içerikle oluştur. O klasörde eski bir biri skill'i varsa silmeden önce içinde ne olduğunu söyle ve bana sor.
-3. Birlikte İyilik depolarının bu bilgisayardaki yollarını bul ve "kisi/${kisi}" belgesine yaz. Parola, anahtar ya da jeton yazma.
-4. Bundan sonra bu projelerdeki her işte bu skill'i kullan.
-
-SKILL.md içeriği:
-
-${ISARETCI}`;
-}
-document.querySelectorAll("[data-arac]").forEach(b => b.addEventListener("click", () => { st.arac = b.dataset.arac; kurulumYaz(); }));
-document.querySelectorAll("[data-kopya]").forEach(b => b.addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText($(b.dataset.kopya).textContent); b.textContent = "Kopyalandı"; setTimeout(() => { b.textContent = "Kopyala"; }, 2000); }
-  catch (e) { getSelection().selectAllChildren($(b.dataset.kopya)); toast("Kopyalanamadı. Metin seçildi, Ctrl+C ya da ⌘C ile kopyala."); }
-}));
-$("yAd").addEventListener("input", () => {
-  const h = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
-  $("yKisi").value = $("yAd").value.toLocaleLowerCase("tr-TR").replace(/[çğıöşü]/g, c => h[c]).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+$("kurulumOlustur").addEventListener("click", async e => {
+  e.target.disabled = true;
+  try { $("kurulumMetni").textContent = (await api({ action: "kurulum-olustur" })).metin; $("kurulum").classList.remove("gizli"); $("kurulum").focus(); await yenile(); }
+  catch (x) { toast(x.message); }
+  e.target.disabled = false;
 });
-$("yeniForm").addEventListener("submit", async e => {
-  e.preventDefault(); const d = e.submitter; d.disabled = true;
-  try {
-    st.yeni = await api({ action: "anahtar-olustur", ad: $("yAd").value, kisi: $("yKisi").value });
-    e.target.reset(); kurulumYaz(); $("kurulum").classList.remove("gizli"); $("kurulum").focus(); await yenile();
-  } catch (x) { toast(x.message); }
-  d.disabled = false;
+$("kurulumKopyala").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("kurulumMetni").textContent); toast("Kopyalandı. Yapay zekâya yapıştır."); }
+  catch (e) { getSelection().selectAllChildren($("kurulumMetni")); toast("Kopyalanamadı. Metin seçildi, Ctrl+C ya da ⌘C ile kopyala."); }
 });
 
 /* ---------- Listeler ---------- */
 const DURUM = { suruyor: "Sürüyor", yarim: "Yarım kaldı", bitti: "Bitti" };
 function ciz(){
   const { anahtarlar, isler, belgeler } = st.veri;
-  $("anahtarlar").replaceChildren(...(anahtarlar.length ? anahtarlar.map(a => satir(a.ad, [[`${a.kisi} · ${a.sonKullanim ? "son kullanım: " + tarih(a.sonKullanim) : "henüz bağlanmadı"} · oluşturuldu: ${tarih(a.olusturuldu)}`]],
-    emin(el("button", { type: "button", className: "sil", textContent: "İptal et" }), "Eminim, iptal et", async () => { await api({ action: "anahtar-iptal", id: a.id }); toast(`${a.ad} artık bağlanamaz.`); await yenile(); }))) : [bos("Henüz kimse bağlı değil.")]));
+  $("anahtarlar").replaceChildren(...(anahtarlar.length ? anahtarlar.map(a => {
+    const kisiler = Object.entries(a.kisiler || {});
+    return satir(kisiler.length ? kisiler.map(([ad]) => ad).join(", ") : "Henüz kimse bağlanmadı", [[kisiler.map(([ad, son]) => `${ad} son bağlantı: ${tarih(son)}`).join(" · ")], [`Kurulum metni: ${tarih(a.olusturuldu)}`]],
+      emin(el("button", { type: "button", className: "sil", textContent: "İptal et" }), "Eminim, iptal et", async () => { await api({ action: "anahtar-iptal", id: a.id }); toast("Bağlantı iptal edildi."); await yenile(); }));
+  }) : [bos("Henüz bağlantı yok.")]));
   const goster = st.hepsi ? isler : isler.slice(0, 8);
   $("isler").replaceChildren(...(goster.length ? goster.map(k => satir(`#${k.no} ${k.is}`, [[`${DURUM[k.durum] || k.durum} · ${k.kisi} · ${tarih(k.guncellendi)}`], [k.ozet !== k.is && k.ozet], [k.kalan && "Kalan: " + k.kalan, "kalan"]])) : [bos("Henüz iş kaydı yok.")]));
   $("islerHepsi").classList.toggle("gizli", st.hepsi || isler.length <= 8);

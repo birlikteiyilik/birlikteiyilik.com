@@ -4,16 +4,17 @@
 //   GET  /api/bia-biri                     → belgeler (metinsiz), son işler, anahtarlar
 //   GET  /api/bia-biri?belge=ID            → belgenin tamamı ve geçmiş özeti
 //   GET  /api/bia-biri?belge=ID&surum=N    → geçmişteki N. sürüm
-//   POST { action: 'anahtar-olustur', kisi, ad }   → { anahtar } (yalnızca bu yanıtta görünür)
+//   POST { action: 'kurulum-olustur' }             → { metin } (anahtarı taşır, yalnızca bu yanıtta görünür)
 //   POST { action: 'anahtar-iptal', id }
 //   POST { action: 'belge-kaydet', id, baslik, ozet, metin, kilitli, surum }
 //   POST { action: 'surume-don', id, surum }
 //   POST { action: 'ice-aktar', belgeler }         → yalnızca olmayan belgeleri ekler
 import { storeConfigured } from './_bia-store.js';
 import {
-  BiriHatasi, anahtarIptal, anahtarOlustur, anahtarlariGetir, belgeBul, belgeGecmisi, belgeOku, belgeYaz, belgeleriGetir,
+  BiriHatasi, anahtarIptal, anahtarOlustur, anahtarlariGetir, belgeGecmisi, belgeOku, belgeYaz, belgeleriEkle, belgeleriGetir,
   isleriGetir, surumeDon
 } from './_biri-depo.js';
+import { kurulumMetni } from './_biri-kurulum.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -52,24 +53,6 @@ function yanit(data, status = 200) {
 const kimin = (user) => String(user?.name || user?.id || 'Yönetici').slice(0, 80);
 const metinsiz = ({ metin, ...belge }) => ({ ...belge, uzunluk: metin.length });
 
-async function iceAktar(belgeler, kisi) {
-  if (!Array.isArray(belgeler) || !belgeler.length || belgeler.length > 100) throw new BiriHatasi('Dosyada 1-100 belge olmalı.');
-  const eklenen = [];
-  const atlanan = [];
-  for (const b of belgeler) {
-    if (!b || typeof b !== 'object') throw new BiriHatasi('Dosyadaki bir belge geçersiz.');
-    if (await belgeBul(b.id)) { atlanan.push(b.id); continue; }
-    try {
-      await belgeYaz({ id: b.id, baslik: b.baslik, ozet: b.ozet, metin: b.metin, kilitli: b.kilitli === true }, kisi, { yonetici: true });
-    } catch (error) {
-      if (error instanceof BiriHatasi) throw new BiriHatasi(`"${b.id}" eklenemedi: ${error.message} Önce eklenen: ${eklenen.length}.`, error.status);
-      throw error;
-    }
-    eklenen.push(b.id);
-  }
-  return { eklenen, atlanan };
-}
-
 /**
  * @param {Request} req
  */
@@ -100,14 +83,14 @@ export default async function handler(req) {
     try { body = await req.json(); } catch { throw new BiriHatasi('İstek biçimi geçersiz.'); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new BiriHatasi('İstek biçimi geçersiz.');
     switch (body.action) {
-      case 'anahtar-olustur': return yanit({ ok: true, ...await anahtarOlustur({ kisi: body.kisi, ad: body.ad }, kisi) });
+      case 'kurulum-olustur': return yanit({ ok: true, metin: kurulumMetni({ adres: `${new URL(req.url).origin}/api/biri-mcp`, anahtar: await anahtarOlustur(kisi) }) });
       case 'anahtar-iptal': await anahtarIptal(body.id); return yanit({ ok: true });
       case 'belge-kaydet': {
         const { surum } = await belgeYaz({ id: body.id, baslik: body.baslik, ozet: body.ozet, metin: body.metin, kilitli: body.kilitli === true, surum: body.surum }, kisi, { yonetici: true });
         return yanit({ ok: true, surum });
       }
       case 'surume-don': return yanit({ ok: true, surum: (await surumeDon(body.id, body.surum, kisi)).surum });
-      case 'ice-aktar': return yanit({ ok: true, ...await iceAktar(body.belgeler, kisi) });
+      case 'ice-aktar': return yanit({ ok: true, ...await belgeleriEkle(body.belgeler, kisi) });
       default: throw new BiriHatasi('Bilinmeyen işlem.');
     }
   } catch (error) {

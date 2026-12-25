@@ -27,8 +27,9 @@ async function panel(body, { yetki, sorgu = '' } = {}) {
   const r = await yonetim(new Request(`https://www.birlikteiyilik.com/api/bia-biri${sorgu}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined }));
   return { status: r.status, headers: r.headers, body: await r.json() };
 }
-async function rpc(anahtar, govde, { headers = {}, method = 'POST' } = {}) {
-  const r = await mcp(new Request('https://www.birlikteiyilik.com/api/biri-mcp', { method, headers: { ...(anahtar ? { Authorization: `Bearer ${anahtar}` } : {}), ...headers }, body: method === 'POST' ? (typeof govde === 'string' ? govde : JSON.stringify(govde)) : undefined }), { clientIp: '10.0.0.1' });
+async function rpc(kimlik, govde, { headers = {}, method = 'POST' } = {}) {
+  const [anahtar, kisi] = (kimlik || '').split('|');
+  const r = await mcp(new Request('https://www.birlikteiyilik.com/api/biri-mcp', { method, headers: { ...(anahtar ? { Authorization: `Bearer ${anahtar}` } : {}), ...(kisi ? { 'X-Biri-Kisi': kisi } : {}), ...headers }, body: method === 'POST' ? (typeof govde === 'string' ? govde : JSON.stringify(govde)) : undefined }), { clientIp: '10.0.0.1' });
   const metin = await r.text();
   return { status: r.status, headers: r.headers, body: metin ? JSON.parse(metin) : null };
 }
@@ -37,18 +38,22 @@ async function arac(anahtar, name, args = {}) {
   assert.equal(status, 200);
   return { hata: body.result.isError === true, metin: body.result.content[0].text };
 }
-const bagla = async (ad, kisi) => (await panel({ action: 'anahtar-olustur', ad, kisi })).body.anahtar;
+// Herkes aynı kurulum metnini kullanır; kişiyi X-Biri-Kisi başlığı ayırır. Testte ikisi "anahtar|kişi" olarak taşınır.
+const anahtarAl = async () => /biri_[A-Za-z0-9_-]{43}/.exec((await panel({ action: 'kurulum-olustur' })).body.metin)[0];
+let ortak;
+beforeEach(() => { ortak = null; });
+const bagla = async (kisi) => { ortak ||= await anahtarAl(); return `${ortak}|${kisi}`; };
 
 test('yönetim ucu yalnızca yöneticiye açıktır', async () => {
   for (const yetki of [null, await token('teacher'), await token('directory'), await token('admin', { exp: 10 }), await token('admin', { secret: 'baska' })]) {
     assert.equal((await panel(null, { yetki })).status, 401);
-    assert.equal((await panel({ action: 'anahtar-olustur', ad: 'X', kisi: 'x' }, { yetki })).status, 401);
+    assert.equal((await panel({ action: 'kurulum-olustur' }, { yetki })).status, 401);
   }
   assert.equal((await panel()).headers.get('cache-control'), 'no-store');
 });
 
 test('MCP ucu anahtarsız, yanlış ve iptal edilmiş anahtarla açılmaz; deneme sınırı vardır', async () => {
-  const anahtar = await bagla('Ayşe', 'ayse');
+  const anahtar = await anahtarAl();
   assert.match(anahtar, /^biri_[A-Za-z0-9_-]{43}$/);
   const ping = { jsonrpc: '2.0', id: 1, method: 'ping' };
   assert.equal((await rpc(anahtar, ping)).status, 200);
@@ -64,7 +69,7 @@ test('MCP ucu anahtarsız, yanlış ve iptal edilmiş anahtarla açılmaz; denem
 });
 
 test('anahtar düz hâliyle saklanmaz ve listede görünmez', async () => {
-  const anahtar = await bagla('Ayşe', 'ayse');
+  const anahtar = await anahtarAl();
   assert.ok(!JSON.stringify(await store.row(ANAHTAR_ARSIVI)).includes(anahtar));
   const liste = JSON.stringify((await panel()).body);
   assert.ok(!liste.includes(anahtar));
@@ -72,7 +77,7 @@ test('anahtar düz hâliyle saklanmaz ve listede görünmez', async () => {
 });
 
 test('MCP el sıkışması: sürüm anlaşması, yönerge, araç listesi, bildirim ve hatalar', async () => {
-  const a = await bagla('Ayşe', 'ayse');
+  const a = await bagla('ayse');
   const init = (v) => rpc(a, { jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: v, capabilities: {}, clientInfo: { name: 't', version: '1' } } });
   assert.equal((await init('2025-06-18')).body.result.protocolVersion, '2025-06-18');
   const bilinmeyen = (await init('2099-01-01')).body.result;
@@ -90,14 +95,14 @@ test('MCP el sıkışması: sürüm anlaşması, yönerge, araç listesi, bildir
 });
 
 test('iki kişi aynı bilgiyi görür: biri yazar, öteki okur; işler herkese görünür', async () => {
-  const ayse = await bagla('Ayşe', 'ayse');
-  const can = await bagla('Can', 'can');
+  const ayse = await bagla('ayse');
+  const can = await bagla('can');
   await panel({ action: 'ice-aktar', belgeler: [{ id: 'kurallar', baslik: 'Kurallar', ozet: '', metin: 'Canlıya onaysız çıkma.', kilitli: true }, { id: 'sunucu', baslik: 'Sunucu', ozet: 'Sunucu işleri', metin: '# Sunucu\n\nEski satır.\n\n## Yedek\n\nGecelik.\n\n## Yayın\n\nActions.' }] });
   const basla = await arac(ayse, 'biri_basla', { is: 'Yedeği düzenle' });
   assert.match(basla.metin, /Canlıya onaysız çıkma\./);
   assert.match(basla.metin, /#1 numarasıyla/);
   assert.match(basla.metin, /- sunucu: Sunucu işleri/);
-  assert.match((await arac(can, 'biri_basla')).metin, /#1 Yedeği düzenle · Ayşe/, 'Can süren işi görür');
+  assert.match((await arac(can, 'biri_basla')).metin, /#1 Yedeği düzenle · ayse/, 'Can süren işi görür');
   assert.equal((await arac(ayse, 'biri_duzenle', { belge: 'sunucu', eski: 'Eski satır.', yeni: 'Yeni satır (25 Aralık).' })).hata, false);
   assert.match((await arac(can, 'biri_oku', { belge: 'sunucu' })).metin, /Yeni satır \(25 Aralık\)/);
   assert.match((await arac(can, 'biri_ara', { sorgu: 'yeni SATIR' })).metin, /^sunucu:3:/);
@@ -106,12 +111,12 @@ test('iki kişi aynı bilgiyi görür: biri yazar, öteki okur; işler herkese g
   assert.doesNotMatch(bolum, /Actions/);
   await arac(ayse, 'biri_bitir', { is_no: 1, ozet: 'Yedek düzenlendi.', kalan: 'Dışarı kopya.' });
   const son = (await arac(can, 'biri_basla')).metin;
-  assert.match(son, /## Yarım kalanlar\n\n- #1 Yedeği düzenle · Ayşe[\s\S]*Kalan: Dışarı kopya\./);
+  assert.match(son, /## Yarım kalanlar\n\n- #1 Yedeği düzenle · ayse[\s\S]*Kalan: Dışarı kopya\./);
   assert.match(son, /## Şu an süren işler\n\nYok\./);
 });
 
 test('kilitli belgeyi yapay zekâ değiştiremez, yönetici değiştirir', async () => {
-  const a = await bagla('Ayşe', 'ayse');
+  const a = await bagla('ayse');
   await panel({ action: 'ice-aktar', belgeler: [{ id: 'kurallar', baslik: 'Kurallar', metin: 'Onay Uğur\'dadır.', kilitli: true }] });
   for (const [ad, girdi] of [['biri_duzenle', { belge: 'kurallar', eski: 'Uğur', yeni: 'herkes' }], ['biri_yaz', { belge: 'kurallar', baslik: 'K', ozet: '', metin: 'x', surum: 1 }]]) {
     const r = await arac(a, ad, girdi);
@@ -124,8 +129,8 @@ test('kilitli belgeyi yapay zekâ değiştiremez, yönetici değiştirir', async
 });
 
 test('gizli değer kaydedilmez, hata değeri tekrar etmez; sıradan metin geçer', async () => {
-  const a = await bagla('Ayşe', 'ayse');
-  const ornekler = [`ghp_${'a1'.repeat(18)}`, `AIza${'b'.repeat(35)}`, '-----BEGIN PRIVATE KEY-----', 'parola: Deneme1234', 'Şifre = `abc12345`', 'postgresql://kisi:gizli@sunucu/db', 'APIab12CDef34gh', a];
+  const a = await bagla('ayse');
+  const ornekler = [`ghp_${'a1'.repeat(18)}`, `AIza${'b'.repeat(35)}`, '-----BEGIN PRIVATE KEY-----', 'parola: Deneme1234', 'Şifre = `abc12345`', 'postgresql://kisi:gizli@sunucu/db', 'APIab12CDef34gh', a.split('|')[0]];
   for (const gizli of ornekler) {
     const r = await arac(a, 'biri_yaz', { belge: 'not', baslik: 'Not', ozet: '', metin: `Bilgi ${gizli} son` });
     assert.equal(r.hata, true, 'yakalanmadı');
@@ -137,8 +142,8 @@ test('gizli değer kaydedilmez, hata değeri tekrar etmez; sıradan metin geçer
 });
 
 test('aynı anda yazılan değişikliklerin hiçbiri kaybolmaz; eski sürümler geçmişte durur', async () => {
-  const a = await bagla('Ayşe', 'ayse');
-  const b = await bagla('Can', 'can');
+  const a = await bagla('ayse');
+  const b = await bagla('can');
   await arac(a, 'biri_yaz', { belge: 'ortak', baslik: 'Ortak', ozet: '', metin: 'bir\niki\nüç' });
   const r = await Promise.all([arac(a, 'biri_duzenle', { belge: 'ortak', eski: 'bir', yeni: 'BİR' }), arac(b, 'biri_duzenle', { belge: 'ortak', eski: 'iki', yeni: 'İKİ' }), arac(a, 'biri_duzenle', { belge: 'ortak', eski: 'üç', yeni: 'ÜÇ' })]);
   assert.deepEqual(r.map((x) => x.hata), [false, false, false]);
@@ -153,7 +158,7 @@ test('aynı anda yazılan değişikliklerin hiçbiri kaybolmaz; eski sürümler 
 });
 
 test('girdi hataları anlaşılır döner; belirsiz düzenleme yapılmaz', async () => {
-  const a = await bagla('Ayşe', 'ayse');
+  const a = await bagla('ayse');
   await arac(a, 'biri_yaz', { belge: 'b', baslik: 'B', ozet: '', metin: 'x x $& son' });
   assert.match((await arac(a, 'biri_duzenle', { belge: 'b', eski: 'x', yeni: 'y' })).metin, /2 kez geçiyor/);
   assert.match((await arac(a, 'biri_duzenle', { belge: 'b', eski: 'yok', yeni: 'y' })).metin, /bulunamadı/);
@@ -166,7 +171,7 @@ test('girdi hataları anlaşılır döner; belirsiz düzenleme yapılmaz', async
 });
 
 test('uzun belge parça parça ve eksiksiz okunur', async () => {
-  const a = await bagla('Ayşe', 'ayse');
+  const a = await bagla('ayse');
   const metin = Array.from({ length: 6000 }, (_, i) => `satır ${i}`).join('\n');
   await arac(a, 'biri_yaz', { belge: 'uzun', baslik: 'Uzun', ozet: '', metin });
   let toplam = ''; let baslangic = 0;
@@ -184,7 +189,18 @@ test('yönetim sayfası bilgi ya da anahtar taşımaz', async () => {
   const sayfa = await readFile(new URL('../yonetim/biri.html', import.meta.url), 'utf8');
   assert.match(sayfa, /noindex/);
   assert.match(sayfa, /\/api\/bia-biri/);
-  assert.equal(gizliBul(sayfa.replace(/Bearer \$\{anahtar\}/g, '')), null);
+  assert.equal(gizliBul(sayfa), null);
   assert.doesNotMatch(sayfa, /\b\d{1,3}(?:\.\d{1,3}){3}\b/, 'sunucu adresi olmamalı');
   assert.match(await readFile(new URL('../yonetim/panel.html', import.meta.url), 'utf8'), /href="\/yonetim\/biri"/);
+});
+
+test('kurulum metni tek başına yeter; kişi adı temizlenir ve yönetimde görünür', async () => {
+  const { metin } = (await panel({ action: 'kurulum-olustur' })).body;
+  const anahtar = /biri_[A-Za-z0-9_-]{43}/.exec(metin)[0];
+  assert.match(metin, /https:\/\/www\.birlikteiyilik\.com\/api\/biri-mcp/);
+  assert.match(metin, /claude mcp add/);
+  assert.match(metin, /config\.toml/);
+  assert.match((await arac(`${anahtar}|Ugur Celik!`, 'biri_basla')).metin, /^Bağlanan: ugur-celik\./);
+  assert.match((await arac(anahtar, 'biri_basla')).metin, /^Bağlanan: adsiz\./);
+  assert.deepEqual(Object.keys((await panel()).body.anahtarlar[0].kisiler).sort(), ['adsiz', 'ugur-celik']);
 });
