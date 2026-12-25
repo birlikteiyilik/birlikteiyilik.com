@@ -1,4 +1,4 @@
-// Ana site uygulaması: statik dosyalar + vercel.json kuralları + dört API işlevi (başvurular, haberler, sistem rehberi, takip paneli) + sağlık kontrolü.
+// Ana site uygulaması: statik dosyalar + vercel.json kuralları + API işlevleri (API_ROUTES) + sağlık kontrolü.
 // Giriş noktası sunucu/server.mjs'tir; testler createSiteApp ile uygulamayı rastgele bir portta kurar.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -8,6 +8,8 @@ import applicationsHandler from '../api/bia-applications.js';
 import newsHandler from '../api/bia-news.js';
 import rehberHandler from '../api/bia-rehber.js';
 import kandilHandler from '../api/bia-kandil.js';
+import biriHandler from '../api/bia-biri.js';
+import biriMcpHandler from '../api/biri-mcp.js';
 import durumHandler from '../api/durum.js';
 import { closeStore, ensureArchiveSchema, pingStore } from '../api/_bia-store.js';
 import { compileVercelConfig, matchHeaders, matchRedirect, withQuery } from './lib/vercel.mjs';
@@ -26,11 +28,14 @@ export const API_ROUTES = {
   '/api/bia-rehber': { handler: rehberHandler, bodyLimit: 1 * MB },
   // Kandil tebrik listesi (yalnızca yönetici): en fazla 1000 kişi, isim ve telefon
   '/api/bia-kandil': { handler: kandilHandler, bodyLimit: 1 * MB },
+  // Çevrimiçi /biri: yönetim sayfası (yalnızca yönetici) ve yapay zekâ yardımcılarının MCP ucu (kişi başına anahtar)
+  '/api/bia-biri': { handler: biriHandler, bodyLimit: 2 * MB },
+  '/api/biri-mcp': { handler: biriMcpHandler, bodyLimit: 512 * 1024 },
   // Takip paneli (salt okunur): yalnızca giriş ve çıkış istekleri gövde taşır
   '/api/durum': { handler: durumHandler, bodyLimit: 16 * 1024 }
 };
 // cleanUrls: Vercel işlevlerinde de uzantı kaldırılır (/api/bia-news.js → 308 /api/bia-news).
-const API_EXTENSION = /^\/api\/(bia-applications|bia-news|bia-rehber|bia-kandil|durum)\.js$/;
+const API_EXTENSION = /^\/api\/(bia-applications|bia-news|bia-rehber|bia-kandil|bia-biri|biri-mcp|durum)\.js$/;
 
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection', 'te', 'trailer', 'content-length']);
 const HEALTH_PATH = '/__saglik';
