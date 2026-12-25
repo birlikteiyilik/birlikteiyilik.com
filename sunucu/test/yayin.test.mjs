@@ -18,9 +18,9 @@ test('herkese açık sunulan her dosya sürüm klasörüne girer (Vercel\'deki h
 test('sürüme giren ama sunulmayan dosyalar yalnızca sunucunun çalışması için gerekenlerdir', () => {
   const runtimeOnly = [...release].filter((file) => isBlocked(file));
   for (const file of runtimeOnly) {
-    assert.match(file, /^(api\/[^/]+\.js|sunucu\/(server|uygulama)\.mjs|sunucu\/lib\/[^/]+\.mjs|sunucu\/tasima\/[^/]+\.mjs|vercel\.json|package\.json|package-lock\.json)$/, file);
+    assert.match(file, /^(api\/[^/]+\.js|sunucu\/(server|uygulama|biri-kur)\.mjs|sunucu\/lib\/[^/]+\.mjs|sunucu\/tasima\/[^/]+\.mjs|vercel\.json|package\.json|package-lock\.json)$/, file);
   }
-  for (const file of ['sunucu/server.mjs', 'sunucu/uygulama.mjs', 'sunucu/lib/vercel.mjs', 'sunucu/lib/statik.mjs', 'sunucu/tasima/arsivleri-ac.mjs',
+  for (const file of ['sunucu/server.mjs', 'sunucu/uygulama.mjs', 'sunucu/lib/vercel.mjs', 'sunucu/lib/statik.mjs', 'sunucu/tasima/arsivleri-ac.mjs', 'sunucu/biri-kur.mjs',
     'api/bia-applications.js', 'api/bia-news.js', 'api/_bia-store.js', 'api/_bia-rate-limit.js', 'api/_bia-application-history.js', 'api/_bia-program-hours.js',
     'vercel.json', 'package.json', 'package-lock.json', '404/index.html', 'index.html', 'sw.js', 'yoklama/index.html']) {
     assert.ok(release.has(file), `sürümde olmalı: ${file}`);
