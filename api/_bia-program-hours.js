@@ -34,10 +34,21 @@ export function slotRange(slot) {
   return h1 < 24 && h2 < 24 && m1 < 60 && m2 < 60 && start < end ? { start, end } : null;
 }
 
+// Flexible lessons are still identified by student, teacher and date.
+// They have no interval, so several students may share this label.
+export const FLEXIBLE_SLOT = 'Saati serbest';
+
+export function lessonsOverlap(a, b, from) {
+  if (a.teacherId !== b.teacherId || a.day !== b.day ||
+      (a.endDate && a.endDate < from) || (b.endDate && b.endDate < from)) return false;
+  const left = slotRange(a.slot), right = slotRange(b.slot);
+  return Boolean(left && right && left.start < right.end && right.start < left.end);
+}
+
 export function scheduleForDate(placement, date) {
   const version = (placement.programScheduleHistory || []).slice()
     .sort((a, b) => a.beforeDate.localeCompare(b.beforeDate)).find((item) => date < item.beforeDate);
-  return version?.schedule || placement.schedule || [];
+  return (version?.schedule || placement.schedule || []).filter((entry) => !entry.endDate || date <= entry.endDate);
 }
 
 export function scheduleHistory(existing, schedule, date) {
@@ -80,7 +91,7 @@ export function applyProgramHours(records, changes, revision, actor, options = {
   for (const item of next) {
     if (item.kind !== 'placement' || item.applicationType !== 'yuz-yuze') continue;
     const schedule = (item.schedule || []).map((entry) => {
-      if (!teacherSet.has(entry.teacherId)) return { ...entry };
+      if (entry.extra || !teacherSet.has(entry.teacherId)) return { ...entry };
       const slot = mapping.get(entry.slot) || entry.slot;
       if (!slots.includes(slot)) throw new ProgramError(`${entry.slot} saatinde atanmış ders var. Önce bu dersleri başka bir saate taşıyın; sonra saati kaldırın.`, 409);
       if (slot !== entry.slot) changedLessons += 1;
@@ -91,10 +102,20 @@ export function applyProgramHours(records, changes, revision, actor, options = {
     item.schedule = schedule;
     item.updatedAt = at; item.updatedBy = actor;
   }
+  // Changing a template must not move a regular lesson into an individual lesson.
+  const assigned = next.filter((item) => item.kind === 'placement')
+    .flatMap((item) => (item.schedule || []).filter((entry) => teacherSet.has(entry.teacherId))
+      .map((entry) => ({ ...entry, startDate: item.startDate || date })));
+  const regular = assigned.filter((entry) => !entry.extra);
+  for (const extra of assigned.filter((entry) => entry.extra)) {
+    if (regular.some((entry) => lessonsOverlap(extra, entry, [date, entry.startDate, extra.startDate].sort().at(-1)))) {
+      throw new ProgramError('Yeni saat bir ek dersle çakışıyor. Önce ek dersin saatini değiştirin.', 409);
+    }
+  }
   // Past days keep their actual times. Today's saved status/notes follow the
   // same lesson after a correction; retain its originally recorded time too.
   for (const item of next) {
-    if (item.kind !== 'attendance' || item.lessonDate < date || !teacherSet.has(item.teacherId) || item.applicationType !== 'yuz-yuze') continue;
+    if (item.kind !== 'attendance' || item.extra || item.lessonDate < date || !teacherSet.has(item.teacherId) || item.applicationType !== 'yuz-yuze') continue;
     const slot = mapping.get(item.slot) || item.slot;
     if (slot !== item.slot) { item.slotAtAttendance ||= item.slot; item.slot = slot; }
   }

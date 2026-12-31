@@ -669,6 +669,45 @@ assert.equal((await adminPost({ action: 'program-hours-save', scope: 'teachers',
 assert.equal((await adminPost({ action: 'program-hours-save', scope: 'general', revision: 3, changes: programChanges(originalHours) })).status, 200);
 assert.deepEqual((await publicProgram()).slots, originalHours);
 
+// Ek dersler yüz yüze kaydını ve tek yoklama hesabını kullanır.
+const extraPlan = (changes = {}, student = secondApplication) => adminPost({
+  action: 'placement-save', applicationId: student.id, applicationCreatedAt: student.createdAt,
+  startDate: '2020-01-01', schedule: [{ day: 'pazartesi', teacherId: mondayTeacher.id,
+    slot: 'Saati serbest', extra: true, lessonMode: 'online', ...changes }]
+});
+const lessonsFor = async (date) => (await (await teacherDataFor(date)).json()).lessons;
+assert.equal((await extraPlan({ slot: '15:10-15:30' })).status, 409, 'partial overlap');
+assert.equal((await extraPlan({ slot: '19:20-19:00' })).status, 400);
+assert.equal((await extraPlan({ lessonMode: 'invalid' })).status, 400);
+assert.equal((await extraPlan({ endDate: '2019-12-31' })).status, 400);
+assert.equal((await extraPlan({ slot: '19:00-19:20', endDate: attendanceDate })).status, 200);
+assert.equal((await lessonsFor(attendanceDate)).at(-1).slot, '19:00-19:20');
+assert.ok(!(await lessonsFor(futureHolidayDate)).some((lesson) => lesson.applicationId === secondApplication.id));
+assert.deepEqual((await publicProgram()).slots, originalHours);
+assert.equal((await adminPost({ action: 'placement-remove', applicationId: secondApplication.id })).status, 200);
+const extraSaved = await (await extraPlan()).json();
+assert.equal(extraSaved.data.applicationType, 'yuz-yuze');
+assert.equal((await lessonsFor(attendanceDate)).at(-1).lessonMode, 'online');
+const extraMark = await handler(new Request('http://localhost:4173/api/bia-applications', {
+  method: 'POST', headers: teacherHeaders, body: JSON.stringify({ action: 'attendance-save', date: attendanceDate,
+    entries: [{ applicationId: secondApplication.id, slot: 'Saati serbest', status: 'katildi', note: 'Ek ders notu' }] })
+}));
+assert.equal(extraMark.status, 200);
+const previousExtra = (await lessonsFor(attendanceDate)).at(-1);
+assert.equal(previousExtra.status, 'katildi');
+const changedExtra = await (await extraPlan({ lessonMode: 'yuz-yuze' })).json();
+assert.equal(changedExtra.data.id, extraSaved.data.id);
+assert.equal((await lessonsFor(futureHolidayDate)).at(-1).lessonMode, 'yuz-yuze');
+const pastExtra = (await lessonsFor(attendanceDate)).at(-1);
+assert.equal(pastExtra.status, 'katildi');
+assert.equal(pastExtra.note, 'Ek ders notu');
+assert.equal(pastExtra.attendanceId, previousExtra.attendanceId);
+assert.equal(pastExtra.lessonMode, attendanceDate < changedExtra.data.programScheduleHistory[0].beforeDate ? 'online' : 'yuz-yuze');
+assert.equal((await extraPlan({}, firstApplication)).status, 200);
+const shared = (await lessonsFor(futureHolidayDate)).filter((lesson) => lesson.slot === 'Saati serbest');
+assert.equal(new Set(shared.map((lesson) => lesson.applicationId)).size, 2);
+assert.deepEqual((await publicProgram()).slots, originalHours);
+
 const demoSeedResponse = await adminPost({ action: 'demo-seed', startDate: '2026-09-14' });
 assert.equal(demoSeedResponse.status, 200);
 const demoSeed = await demoSeedResponse.json();

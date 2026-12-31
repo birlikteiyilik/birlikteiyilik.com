@@ -9,7 +9,7 @@
   const normalize = (value) => String(value || '').toLocaleLowerCase('tr-TR');
   const startMinute = (slot) => {
     const [h, m] = String(slot).split('-')[0].split(':').map(Number);
-    return h * 60 + m;
+    return Number.isFinite(h + m) ? h * 60 + m : Infinity;
   };
   const timeLabel = (slot) => slot.replace(/:/g, '.').replace('-', ' – ');
 
@@ -34,6 +34,7 @@
       (!query || matchesTeacher(selectedTeachers.find((teacher) => teacher.id === entry.teacherId)) || matchesEntry(entry)));
     const visibleKeys = new Set(visibleEntries.map((entry) => `${entry.teacherId}|${entry.day}|${entry.slot}|${entry.applicationId}`));
     const cells = new Map();
+    const fixedExtras = selectedEntries.filter((entry) => entry.extra && Number.isFinite(startMinute(entry.slot)));
     selectedEntries.forEach((entry) => {
       const key = `${entry.teacherId}|${entry.day}|${entry.slot}`;
       if (!cells.has(key)) cells.set(key, []);
@@ -46,12 +47,16 @@
         if (assigned.length) {
           // Search-hidden lessons must never turn into apparently available green cells.
           const names = [...new Set(assigned.map((entry) => visibleKeys.has(`${entry.teacherId}|${day}|${slot}|${entry.applicationId}`)
-            ? entry.studentName : 'Dolu (filtre dışı)'))];
+            ? entry.studentName + (entry.extra ? ` · Ek ders · ${entry.lessonMode === 'online' ? 'Online' : 'Yüz yüze'}` : '') : 'Dolu (filtre dışı)'))];
           return { state: 'busy', text: names.join('\n'), assigned };
         }
         if (!(teacher.days || []).includes(day)) return { state: 'off', text: 'Çalışmıyor', assigned };
         if (!teacher.active) return { state: 'off', text: 'Pasif', assigned };
         if (!(Array.isArray(teacher.programSlots) ? teacher.programSlots : slots).includes(slot)) return { state: 'off', text: 'Program dışı', assigned };
+        if (fixedExtras.some((entry) => entry.teacherId === teacher.id && entry.day === day &&
+            entry.slot.slice(0, 5) < slot.slice(6) && slot.slice(0, 5) < entry.slot.slice(6))) {
+          return { state: 'off', text: 'Ek dersle çakışıyor', assigned };
+        }
         return { state: 'open', text: 'Müsait', assigned };
       }
     };

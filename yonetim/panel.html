@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="/images/favicon-square.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
 <script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: '/yonetim' }).catch(() => {})); }</script>
-<link rel="stylesheet" href="/css/admin-applications.css?v=32">
+<link rel="stylesheet" href="/css/admin-applications.css?v=33">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #222; min-height: 100vh; }
@@ -653,7 +653,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
         <div class="availability-summary"><strong>Öğrencinin başvuruda belirttiği saat tercihleri</strong><div id="appsAvailability" class="availability-chips"></div><small>Bu tercihler planlama için bilgi amaçlıdır; uygun olan farklı bir saati de atayabilirsiniz.</small></div>
         <div class="assignment-controls">
           <label>Başlangıç günü <input type="date" id="appsStartDate"></label>
-          <p>İhtiyaç duyulan günlere öğretmen ve saat atayın. Bir ile beş gün arasında seçim yapabilirsiniz; boş günler programa eklenmez.</p>
+          <p>Ders günlerini ve öğretmeni seçin. Program dışındaki dersler için “Ek ders”e dokunun. Boş günler programa eklenmez.</p>
         </div>
         <div class="schedule-table" id="appsScheduleRows"></div>
       </div>
@@ -677,7 +677,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
   </div>
   <div class="apps-modal-actions">
     <div class="apps-modal-leading"><button type="button" class="btn apps-delete-record" id="appsDeleteApplication">Öğrenciyi sil</button><span class="apps-modal-notice" id="appsModalNotice" role="status"></span></div>
-    <div><button type="button" class="btn btn-gray" id="appsCancel">Kapat</button> <button type="button" class="btn btn-red" id="appsSaveReview">Değişiklikleri kaydet</button></div>
+    <div><button type="button" class="btn btn-gray" id="appsCancel">Kapat</button> <button type="button" class="btn btn-red" id="appsSaveReview">Değerlendirmeyi kaydet</button></div>
   </div>
 </dialog>
 
@@ -1566,7 +1566,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 <script type="module" src="/js/admin-navigation.js?v=2"></script>
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="/js/admin-program-excel.js?v=3"></script>
-<script src="/js/admin-applications.js?v=35"></script>
+<script src="/js/admin-program-excel.js?v=4"></script>
+<script src="/js/admin-applications.js?v=36"></script>
 </body>
 </html>

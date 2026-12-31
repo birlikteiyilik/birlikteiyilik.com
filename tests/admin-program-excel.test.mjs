@@ -139,3 +139,19 @@ test('actual XLSX roundtrip retains native Excel styles, frozen headers and prin
   assert.equal(reloaded.worksheets[0].pageSetup.printTitlesRow, '1:6');
   if (process.env.BIA_PROGRAM_QA_XLSX) writeFileSync(process.env.BIA_PROGRAM_QA_XLSX, buffer);
 });
+
+test('same-day flexible lessons stay separate and fixed extras block intersecting slots', () => {
+  const extra = { teacherId: 'a', day: 'pazartesi', extra: true, slot: 'Saati serbest', lessonMode: 'online' };
+  const board = selectProgram({ teachers, days, slots, entries: [
+    { ...extra, studentName: 'A', applicationId: 'a' },
+    { ...extra, studentName: 'B', applicationId: 'b', lessonMode: 'yuz-yuze' },
+    { ...extra, studentName: 'C', applicationId: 'c', slot: '15:10-15:30' }
+  ] });
+  const cell = board.cell(teachers[0], days[0], 'Saati serbest');
+  assert.equal(cell.assigned.length, 2);
+  assert.match(cell.text, /Online/);
+  assert.match(cell.text, /Yüz yüze/);
+  assert.equal(board.cell(teachers[0], days[0], slots[1]).state, 'off');
+  assert.equal(board.cell(teachers[0], days[0], slots[2]).state, 'open');
+  assert.equal(board.slots.at(-1), 'Saati serbest');
+});

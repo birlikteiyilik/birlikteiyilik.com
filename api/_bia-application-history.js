@@ -10,8 +10,8 @@ export function placementSnapshot(placement) {
   return {
     teacherId: placement.teacherId || '', teacherName: placement.teacherName || '',
     startDate: placement.startDate || '',
-    schedule: (placement.schedule || []).map(({ day, slot, teacherId, teacherName }) =>
-      ({ day, slot, teacherId, teacherName: teacherName || '' }))
+    schedule: (placement.schedule || []).map(({ day, slot, teacherId, teacherName, extra, lessonMode, endDate }) =>
+      ({ day, slot, teacherId, teacherName: teacherName || '', ...(extra ? { extra, lessonMode, endDate } : {}) }))
       .sort((a, b) => days.indexOf(a.day) - days.indexOf(b.day) || a.slot.localeCompare(b.slot))
   };
 }

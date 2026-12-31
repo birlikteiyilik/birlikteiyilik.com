@@ -111,3 +111,17 @@ test('editing a program does not create missing historical lessons or count the 
   assert.equal(el('reportsExpected').textContent, 3);
   assert.equal(el('reportsAttendanceText').textContent, '%100 katılım');
 });
+
+test('ek dersin önceki online günleri, yüz yüze geçişi ve son günü rapora doğru yansır', () => {
+  const schedule = placement.schedule.map((entry) => ({ ...entry, extra: true,
+    slot: 'Saati serbest', lessonMode: 'yuz-yuze', endDate: dates[1] }));
+  const before = schedule.map((entry) => ({ ...entry, lessonMode: 'online' }));
+  const saved = { ...record(dates[0], 'katildi'), slot: 'Saati serbest', lessonMode: 'online', extra: true };
+  const { api } = reports([saved], [], [{ ...placement, schedule, programScheduleHistory: [{ beforeDate: dates[1], schedule: before }] }]);
+  const rows = api.exportRows();
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0]['Eğitim Türü'], 'Online');
+  assert.equal(rows[0]['Yoklama Durumu'], 'Katıldı');
+  assert.equal(rows[1]['Eğitim Türü'], 'Yüz yüze');
+  assert.equal(rows[1]['Saat'], 'Saati serbest');
+});
