@@ -619,7 +619,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
     </div>
 
     <section id="reportsStudentView" class="reports-table-card reports-student-card" hidden>
-      <header><div><span class="apps-eyebrow">Öğrenci analizi</span><h3>Katılım ve devamsızlık takibi</h3><small>Oran, işaretlenmiş yoklamalar üzerinden hesaplanır. Arama ve öğretmen filtresi yukarıdaki alanlardan yapılır.</small></div><span id="reportsStudentResultLabel">0 öğrenci</span></header>
+      <header><div><span class="apps-eyebrow">Öğrenci analizi</span><h3>Katılım ve devamsızlık takibi</h3><small>Bugünü kapsayan raporlarda henüz başlamayan öğrencilerin ilk ders tarihi de görünür. Katılım oranı yalnızca işaretlenmiş yoklamalara göre hesaplanır.</small></div><span id="reportsStudentResultLabel">0 öğrenci</span></header>
       <div class="reports-table-wrap"><table class="reports-table reports-student-table"><thead><tr><th>Öğrenci</th><th>Katılım oranı</th><th>Yoklama özeti</th><th>Devamsızlık işlemi</th></tr></thead><tbody id="reportsStudentTableBody"><tr><td colspan="4" class="apps-empty">Henüz öğrenci yoklama verisi yok.</td></tr></tbody></table></div>
     </section>
   </div>
@@ -1567,6 +1567,6 @@ document.addEventListener('DOMContentLoaded', () => {
 <script type="module" src="/js/admin-navigation.js?v=2"></script>
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="/js/admin-program-excel.js?v=4"></script>
-<script src="/js/admin-applications.js?v=36"></script>
+<script src="/js/admin-applications.js?v=37"></script>
 </body>
 </html>

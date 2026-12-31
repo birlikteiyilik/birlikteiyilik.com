@@ -767,6 +767,51 @@
     });
   }
 
+  // Resolve the first actual weekday in each version, without manufacturing
+  // attendance rows for future lessons or reapplying a new teacher to past dates.
+  function firstPlannedLesson(placement, teacherId, holidays) {
+    let start = placement.startDate;
+    if (!start) return null;
+    const versions = (placement.programScheduleHistory || []).slice()
+      .sort((a, b) => a.beforeDate.localeCompare(b.beforeDate));
+    versions.push({ schedule: placement.schedule });
+    for (const version of versions) {
+      if (version.beforeDate && version.beforeDate <= start) continue;
+      const weekday = new Date(`${start}T12:00:00`).getDay();
+      let first = null;
+      for (const entry of version.schedule || []) {
+        if (teacherId && teacherId !== entry.teacherId) continue;
+        const day = meta.weekdays.indexOf(entry.day) + 1;
+        if (!day) continue;
+        let date = addDays(start, (day - weekday + 7) % 7);
+        while (holidays.has(date)) date = addDays(date, 7);
+        if ((version.beforeDate && date >= version.beforeDate) || (entry.endDate && date > entry.endDate)) continue;
+        if (!first || date < first.date) first = { date, entry };
+      }
+      if (first) return first;
+      start = version.beforeDate;
+    }
+    return null;
+  }
+
+  function includeUpcomingStudents(groups) {
+    const today = dateValue(new Date());
+    if (activeApplicationType !== 'yuz-yuze' || el('reportsFrom').value > today || el('reportsTo').value < today) return;
+    const teacherId = el('reportsTeacher').value;
+    const query = el('reportsSearch').value.trim().toLocaleLowerCase('tr-TR');
+    const holidays = new Set(holidayRecords.filter((item) => item.applicationType === activeApplicationType)
+      .map((item) => item.lessonDate));
+    for (const placement of scopedPlacements()) {
+      const { applicationId, studentName: name, applicationReference: reference } = placement;
+      if (groups.has(applicationId)) continue;
+      const first = firstPlannedLesson(placement, teacherId, holidays);
+      if (!first || first.date <= today) continue;
+      const teacher = first.entry.teacherName || teacherOf(first.entry.teacherId)?.name || '';
+      if (query && !`${name || ''} ${reference || ''} ${teacher}`.toLocaleLowerCase('tr-TR').includes(query)) continue;
+      groups.set(applicationId, { applicationId, name: name || 'İsimsiz öğrenci', reference: reference || '', first });
+    }
+  }
+
   function renderReports() {
     renderHolidayControls();
     if (!el('reportsFrom').value || !el('reportsTo').value) {
@@ -847,16 +892,30 @@
       if (row.status === 'gelmedi') { group.absent += 1; group.marked += 1; }
       if (row.status === 'mazeretli') { group.excused += 1; group.marked += 1; }
     });
+    // Only the student list includes upcoming assignments. Totals, exports,
+    // absence messages and missing attendance still use elapsed lessons only.
+    includeUpcomingStudents(studentGroups);
     const studentRows = [...studentGroups.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
     el('reportsStudentResult').textContent = studentRows.length;
     el('reportsStudentResultLabel').textContent = `${studentRows.length} öğrenci`;
     el('reportsStudentTableBody').innerHTML = studentRows.length ? studentRows.map((student) => {
+      const application = applications.find((item) => item.id === student.applicationId);
+      const identity = `<td><span class="student-name-with-info"><span class="app-student">${escapeHtml(student.name)}</span>${application ? studentInfoButton(application.id, student.name) : ''}</span><span class="app-ref">${escapeHtml(student.reference)}</span></td>`;
+      if (student.first) {
+        const { date, entry } = student.first;
+        const firstDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })
+          .format(new Date(`${date}T12:00:00`));
+        return `<tr>${identity}
+          <td><span class="report-status report-status-eksik">Henüz başlamadı</span></td>
+          <td><strong>İlk ders <time datetime="${escapeHtml(date)}">${escapeHtml(firstDate)}</time></strong>
+            <span class="app-ref">${escapeHtml(labels.type[entry.lessonMode || 'yuz-yuze'])} · ${escapeHtml(entry.slot)}</span></td>
+          <td><span class="report-no-action">İşlem gerekmiyor</span></td></tr>`;
+      }
       const rate = student.marked ? Math.round(student.attended / student.marked * 100) : 0;
       const streak = streaks.get(`${student.applicationId}|${student.name}`) || 0;
-      const application = applications.find((item) => item.id === student.applicationId);
       const phone = whatsappPhone(guardianPhoneFor(application || {}));
       const action = student.absent ? `<div class="report-followup-actions"><button type="button" class="report-message-button ${streak >= 3 ? 'is-removal' : ''}" data-attendance-message="${streak >= 3 ? 'removal' : 'warning'}" data-student-name="${escapeHtml(student.name)}" data-guardian-phone="${escapeHtml(guardianPhoneFor(application || {}))}" ${phone ? '' : 'disabled'}>${streak >= 3 ? 'Kayıt Silme Mesajı' : 'Uyarı Mesajı'}</button><label class="report-sent-toggle ${application?.warningMessageSentAt ? 'is-sent' : ''}" title="WhatsApp'ta mesajı gönderdikten sonra işaretleyin"><input type="checkbox" data-warning-sent data-application-id="${escapeHtml(student.applicationId)}" data-application-created-at="${escapeHtml(application?.createdAt || '')}" aria-label="${escapeHtml(student.name)} için uyarı mesajını gönderildi olarak işaretle" ${application?.warningMessageSentAt ? 'checked' : ''}><span class="report-sent-check" aria-hidden="true">✓</span><span>${application?.warningMessageSentAt ? 'Mesaj gönderildi' : 'Gönderildi olarak işaretle'}</span></label></div>` : '<span class="report-no-action">İşlem gerekmiyor</span>';
-      return `<tr><td><span class="student-name-with-info"><span class="app-student">${escapeHtml(student.name)}</span>${application ? studentInfoButton(application.id, student.name) : ''}</span><span class="app-ref">${escapeHtml(student.reference)}</span></td>
+      return `<tr>${identity}
         <td><div class="report-attendance-rate"><strong>%${rate}</strong><span>${student.attended}/${student.marked} katılım</span></div><span class="report-mini-meter"><i style="--value:${rate}%"></i></span></td>
         <td><span class="report-student-counts"><b>${student.attended} katıldı</b><b>${student.absent} gelmedi</b><b>${student.excused} mazeretli</b></span></td>
         <td><div class="report-student-action">${action}${streak ? `<small>Son ${streak} planlı ders üst üste devamsız</small>` : student.absent ? '<small>Seçili aralıkta devamsızlık var</small>' : ''}</div></td></tr>`;
