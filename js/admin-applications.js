@@ -42,6 +42,7 @@
   let meta = fallbackMeta;
   let loaded = false;
   let selectedId = '';
+  const FLEXIBLE_SLOT = 'Saati serbest';
   let draftSchedule = {};
   let toastTimer = 0;
   let activeApplicationType = '';
@@ -101,7 +102,7 @@
   function programScheduleForDate(placement, date) {
     const version = (placement.programScheduleHistory || []).slice()
       .sort((a, b) => a.beforeDate.localeCompare(b.beforeDate)).find((item) => date < item.beforeDate);
-    return version?.schedule || placement.schedule || [];
+    return (version?.schedule || placement.schedule || []).filter((entry) => !entry.endDate || date <= entry.endDate);
   }
 
   function programControlIcon() {
@@ -119,7 +120,7 @@
   function programHourUsage(slot) {
     const ids = editorScopeIds();
     return placements.filter((item) => item.applicationType === 'yuz-yuze')
-      .flatMap((item) => item.schedule || []).filter((entry) => ids.has(entry.teacherId) && entry.slot === slot).length;
+      .flatMap((item) => item.schedule || []).filter((entry) => !entry.extra && ids.has(entry.teacherId) && entry.slot === slot).length;
   }
 
   function hourRows(slots) {
@@ -234,7 +235,7 @@
       const [hours, minutes] = part.split(':').map(Number);
       return hours * 60 + minutes;
     });
-    return { start, end };
+    return { start: Number.isFinite(start) ? start : Infinity, end };
   }
   function toast(message, tone) {
     const node = el('appsToast');
@@ -282,7 +283,7 @@
         (!level || item.quranLevel === level) &&
         (!previousTraining || item.previousTraining === previousTraining) &&
         (!status || item.status === status) &&
-        (!planState || (planState === 'planned' ? Boolean(placement) : !placement)) &&
+        (!planState || (planState === 'planned' ? hasCurrentPlan(placement) : !hasCurrentPlan(placement))) &&
         (!teacherId || placement?.teacherId === teacherId || placement?.schedule?.some((entry) => entry.teacherId === teacherId)) &&
         (!from || date >= from) && (!to || date <= to);
     });
@@ -290,7 +291,7 @@
 
   function renderStats() {
     const modeApplications = scopedApplications();
-    const modePlacements = scopedPlacements();
+    const modePlacements = scopedPlacements().filter(hasCurrentPlan);
     const modeTeachers = scopedTeachers();
     const modeAttendance = attendanceRecords.filter((item) =>
       (item.applicationType || placementOf(item.applicationId)?.applicationType) === activeApplicationType);
@@ -306,7 +307,7 @@
     el('appsTabSchedule').hidden = activeApplicationType === 'online';
     ['yuz-yuze', 'online'].forEach((type) => {
       const rows = applications.filter((item) => item.applicationType === type);
-      const waiting = rows.filter((item) => !placementOf(item.id) && ['yeni', 'inceleniyor', 'uygun'].includes(item.status)).length;
+      const waiting = rows.filter((item) => !hasCurrentPlan(placementOf(item.id)) && ['yeni', 'inceleniyor', 'uygun'].includes(item.status)).length;
       const prefix = type === 'online' ? 'appsOnline' : 'appsFace';
       el(`${prefix}Total`).textContent = rows.length;
       el(`${prefix}Waiting`).textContent = waiting;
@@ -338,9 +339,12 @@
       const teacherName = placement.teacherName || teacherOf(placement.teacherId)?.name || 'Öğretmen bilgisi eksik';
       return `<span class="program-state is-ready">Öğretmen atandı</span><span class="program-names">${escapeHtml(teacherName)}</span>`;
     }
-    const names = [...new Set((placement.schedule || []).map((entry) => entry.teacherName || teacherOf(entry.teacherId)?.name).filter(Boolean))];
-    const dayCount = (placement.schedule || []).length;
-    return `<span class="program-state is-ready">${dayCount} gün planlandı</span><span class="program-names">${escapeHtml(names.join(', '))}</span>`;
+    const schedule = activeSchedule(placement);
+    if (!schedule.length) return '<span class="program-state is-empty">Plan sona erdi</span>';
+    const names = [...new Set(schedule.map((entry) => entry.teacherName || teacherOf(entry.teacherId)?.name).filter(Boolean))];
+    const modes = [...new Set(schedule.map((entry) => labels.type[entry.lessonMode || item.applicationType]))];
+    const detail = schedule.some((entry) => entry.extra) ? ` · ${modes.join(' / ')}` : '';
+    return `<span class="program-state is-ready">${schedule.length} gün planlandı${detail}</span><span class="program-names">${escapeHtml(names.join(', '))}</span>`;
   }
 
   function renderTable() {
@@ -355,7 +359,7 @@
       const placement = placementOf(item.id);
       const messageButton = item.status === 'uygun-degil'
         ? `<button type="button" class="btn app-copy" data-copy-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.studentName)} için WhatsApp'ta uygun değil mesajını aç">Uygun Değil Mesajı</button>`
-        : item.status === 'kayit-tamamlandi' && placement
+        : item.status === 'kayit-tamamlandi' && hasCurrentPlan(placement)
           ? `<button type="button" class="btn app-copy" data-copy-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.studentName)} için WhatsApp'ta kayıt tamamlandı mesajını aç">${item.applicationType === 'online' ? 'Online Kayıt Tamamlandı Mesajı' : 'Kayıt Tamamlandı Mesajı'}</button>` : '';
       const teacherMessageButton = item.applicationType === 'online'
         ? `<button type="button" class="btn app-copy-teacher" data-teacher-copy-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.studentName)} için hocaya gönderilecek mesajı kopyala">Hocaya mesaj</button>` : '';
@@ -389,7 +393,7 @@
     el('appsTeacherGrid').innerHTML = filtered
       .slice().sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'tr'))
       .map((teacher, index) => {
-        const assigned = scopedPlacements().filter((placement) => placement.teacherId === teacher.id || placement.schedule?.some((entry) => entry.teacherId === teacher.id)).length;
+        const assigned = scopedPlacements().filter((placement) => placement.teacherId === teacher.id || activeSchedule(placement).some((entry) => entry.teacherId === teacher.id)).length;
         return `<article class="teacher-card ${teacher.active ? '' : 'is-passive'}" style="--card-index:${index}">
           <div class="teacher-card-top"><span class="teacher-avatar">${escapeHtml(teacher.name.charAt(0).toLocaleUpperCase('tr-TR'))}</span><span class="teacher-status">${teacher.active ? 'Aktif' : 'Pasif'}</span></div>
           <h3>${escapeHtml(teacher.name)}</h3><a href="tel:${escapeHtml(teacher.phone)}">${escapeHtml(formatPhone(teacher.phone))}</a>
@@ -407,7 +411,7 @@
       const haystack = `${teacher.name} ${teacher.phone} ${teacher.username || ''}`.toLocaleLowerCase('tr-TR');
       return (!query || haystack.includes(query)) && (!state || (state === 'active' ? teacher.active : !teacher.active));
     }).map((teacher) => {
-      const assigned = scopedPlacements().filter((placement) => placement.teacherId === teacher.id || placement.schedule?.some((entry) => entry.teacherId === teacher.id)).length;
+      const assigned = scopedPlacements().filter((placement) => placement.teacherId === teacher.id || activeSchedule(placement).some((entry) => entry.teacherId === teacher.id)).length;
       return {
         'Öğretmen': teacher.name,
         'Telefon': formatPhone(teacher.phone),
@@ -421,10 +425,19 @@
     });
   }
 
+  function hasCurrentPlan(placement) {
+    return Boolean(placement && (placement.teacherId || activeSchedule(placement).length));
+  }
+
+  function activeSchedule(placement) {
+    const today = dateValue(new Date());
+    return (placement.schedule || []).filter((entry) => !entry.endDate || entry.endDate >= today);
+  }
+
   function programEntries() {
     return scopedPlacements().flatMap((placement) => {
       const application = applications.find((item) => item.id === placement.applicationId);
-      return (placement.schedule || []).map((entry) => ({
+      return activeSchedule(placement).map((entry) => ({
         ...entry,
         applicationId: placement.applicationId,
         applicationReference: placement.applicationReference || application?.reference || '',
@@ -444,7 +457,7 @@
       'Öğretmen': entry.teacherName,
       'Öğrenci': entry.studentName,
       'Başvuru No': entry.applicationReference,
-      'Eğitim Türü': labels.type[entry.applicationType] || entry.applicationType,
+      'Eğitim Türü': labels.type[entry.lessonMode || entry.applicationType] || entry.applicationType,
       'Başlangıç Tarihi': entry.startDate || ''
     }));
   }
@@ -499,7 +512,7 @@
     el('programAssignedStudents').textContent = new Set(entries.map((entry) => entry.applicationId)).size;
     el('programWeeklyLessons').textContent = entries.length;
     const slotCounts = new Map();
-    entries.forEach((entry) => slotCounts.set(entry.slot, (slotCounts.get(entry.slot) || 0) + 1));
+    entries.filter((entry) => entry.slot !== FLEXIBLE_SLOT).forEach((entry) => slotCounts.set(entry.slot, (slotCounts.get(entry.slot) || 0) + 1));
     const busiest = [...slotCounts.entries()].sort((a, b) => b[1] - a[1] || slots.indexOf(a[0]) - slots.indexOf(b[0]))[0];
     el('programBusiestSlot').textContent = busiest ? busiest[0].replace(/:/g, '.') : '—';
   }
@@ -517,12 +530,12 @@
         const totalStudents = new Set(allTeacherEntries.map((entry) => entry.applicationId)).size;
         const totalLessons = allTeacherEntries.length;
         const capacity = Math.max(1, (teacher.days || []).length * teacherSlots(teacher.id).length);
-        const occupancy = Math.min(100, Math.round(totalLessons / capacity * 100));
+        const occupancy = Math.min(100, Math.round(allTeacherEntries.filter((entry) => !entry.extra).length / capacity * 100));
         const displayDays = view.days;
         const dayColumns = displayDays.map((day, dayIndex) => {
           const allDayEntries = allTeacherEntries.filter((entry) => entry.day === day);
           const slotBlocks = [];
-          slots.filter((slot) => teacherSlots(teacher.id).includes(slot) || allTeacherEntries.some((entry) => entry.slot === slot)).forEach((slot) => {
+          slots.filter((slot) => teacherSlots(teacher.id).includes(slot) || allDayEntries.some((entry) => entry.slot === slot)).forEach((slot) => {
             const cell = view.cell(teacher, day, slot);
             if (cell.state === 'off') {
               slotBlocks.push(`<li class="program-off-slot"><span class="program-slot-state">${escapeHtml(cell.text)}</span><time>${escapeHtml(slot.replace(/:/g, '.').replace('-', ' – '))}</time></li>`);
@@ -533,7 +546,7 @@
               return;
             }
             const buttons = cell.assigned.map((assigned) => `<button type="button" data-program-open="${escapeHtml(assigned.applicationId)}" aria-label="${escapeHtml(assigned.studentName)} başvurusunu incele">İncele</button>`).join('');
-            slotBlocks.push(`<li class="program-busy-slot"><span class="program-slot-state">Dolu · ${cell.assigned.map((assigned) => `${escapeHtml(assigned.studentName)}${studentInfoButton(assigned.applicationId, assigned.studentName)}`).join(', ')}</span><time>${escapeHtml(slot.replace(/:/g, '.').replace('-', ' – '))}</time>${buttons}</li>`);
+            slotBlocks.push(`<li class="program-busy-slot"><span class="program-slot-state">Dolu · ${cell.assigned.map((assigned) => `${escapeHtml(assigned.studentName)}${assigned.extra ? ` · Ek ders · ${labels.type[assigned.lessonMode]}` : ''}${studentInfoButton(assigned.applicationId, assigned.studentName)}`).join(', ')}</span><time>${escapeHtml(slot.replace(/:/g, '.').replace('-', ' – '))}</time>${buttons}</li>`);
           });
           const workingDay = (teacher.days || []).includes(day) || allDayEntries.length > 0;
           return `<section class="program-day-column" style="--day-index:${dayIndex}">
@@ -729,7 +742,7 @@
               teacherId: entry.teacherId, teacherName: entry.teacherName || teacherOf(entry.teacherId)?.name || 'Arşiv öğretmen',
               applicationId: placement.applicationId, applicationReference: placement.applicationReference,
               studentName: placement.studentName, applicationType: placement.applicationType,
-              lessonDate: date, day, slot: entry.slot,
+              lessonDate: date, day, slot: entry.slot, lessonMode: entry.lessonMode,
               status: holidayForDate(date, placement.applicationType || activeApplicationType) ? 'tatil' : record?.status || 'eksik', note: record?.note || '',
               updatedAt: record?.updatedAt || ''
             });
@@ -765,9 +778,8 @@
     const active = all.filter((row) => row.status !== 'tatil');
     const holidays = all.length - active.length;
     el('reportsHolidaySummary').textContent = holidays ? `${holidays} tatil dersi oranlara dahil edilmedi.` : '';
-    const slots = slotsForType(activeApplicationType);
     const filtered = reportRows(true).sort((a, b) => b.lessonDate.localeCompare(a.lessonDate) ||
-      slots.indexOf(a.slot) - slots.indexOf(b.slot));
+      rangeMinutes(a.slot).start - rangeMinutes(b.slot).start);
     const completed = active.filter((row) => row.status !== 'eksik');
     const present = all.filter((row) => row.status === 'katildi').length;
     const missing = all.filter((row) => row.status === 'eksik');
@@ -860,7 +872,7 @@
       return `<tr>
       <td>${escapeHtml(formatDate(`${row.lessonDate}T12:00:00`, false))}</td><td>${escapeHtml(row.teacherName)}</td>
       <td><span class="student-name-with-info"><span class="app-student">${escapeHtml(row.studentName)}</span>${applications.some((item) => item.id === row.applicationId) ? studentInfoButton(row.applicationId, row.studentName) : ''}</span><span class="app-ref">${escapeHtml(row.applicationReference)}</span></td>
-      <td>${escapeHtml(row.slot)}</td><td>${escapeHtml(labels.type[row.applicationType] || row.applicationType)}</td>
+      <td>${escapeHtml(row.slot)}</td><td>${escapeHtml(labels.type[row.lessonMode || row.applicationType] || row.applicationType)}</td>
       <td>${statusControl}</td><td>${escapeHtml(row.note || '—')}</td>
     </tr>`;
     }).join('') : '<tr><td colspan="7" class="apps-empty">Filtrelerle eşleşen yoklama kaydı bulunamadı.</td></tr>';
@@ -963,7 +975,7 @@
     if (snapshot.teacherId) return snapshot.teacherName || 'Öğretmen';
     const groups = new Map();
     (snapshot.schedule || []).forEach((entry) => {
-      const key = `${entry.teacherName || 'Öğretmen'} · ${entry.slot}`;
+      const key = `${entry.teacherName || 'Öğretmen'} · ${entry.slot}${entry.extra ? ` · Ek ders · ${labels.type[entry.lessonMode]}${entry.endDate ? ` · Son gün ${formatNumericDate(entry.endDate)}` : ''}` : ''}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(labels.days[entry.day] || entry.day);
     });
@@ -1026,9 +1038,32 @@
   function closeStudentInfo() { infoRequest += 1; el('studentInfoDialog').close(); }
 
   function occupiedBy(applicationId, teacherId, day, slot) {
-    if (!teacherId || !slot) return null;
+    if (!teacherId || !slot || slot === FLEXIBLE_SLOT) return null;
+    const from = [dateValue(new Date()), el('appsStartDate').value].sort().at(-1);
+    const end = draftSchedule[day]?.endDate;
     return placements.find((placement) => placement.applicationId !== applicationId &&
-      placement.schedule?.some((entry) => entry.teacherId === teacherId && entry.day === day && entry.slot === slot));
+      placement.schedule?.some((entry) => entry.teacherId === teacherId && entry.day === day &&
+        (!end || !placement.startDate || end >= placement.startDate) &&
+        (!entry.endDate || entry.endDate >= from) && slotsOverlap(slot, entry.slot)));
+  }
+
+  function slotsOverlap(left, right) {
+    const a = rangeMinutes(left), b = rangeMinutes(right);
+    return a.start < b.end && b.start < a.end;
+  }
+
+  function extraControls(day, draft) {
+    const flexible = draft.slot === FLEXIBLE_SLOT;
+    return `<div class="extra-options">
+      <label><span>Ders şekli</span><select data-extra-mode="${day}">
+        <option value="online" ${draft.lessonMode === 'online' ? 'selected' : ''}>Online</option>
+        <option value="yuz-yuze" ${draft.lessonMode === 'yuz-yuze' ? 'selected' : ''}>Yüz yüze</option>
+      </select></label>
+      <label><span>Son gün (isteğe bağlı)</span><input type="date" data-extra-end="${day}" value="${escapeHtml(draft.endDate || '')}"></label>
+      ${flexible ? '' : `<label><span>Başlangıç saati</span><input type="time" data-extra-start="${day}" value="${escapeHtml(draft.from || '')}"></label>
+      <label><span>Bitiş saati</span><input type="time" data-extra-finish="${day}" value="${escapeHtml(draft.to || '')}"></label>`}
+      <small>${flexible ? 'Saati serbest dersler yoklamada günün sonunda listelenir.' : 'Ek ders saatleri başvuru formunda görünmez.'} Ders şeklini değiştirip “Ders planını kaydet”e dokunun.</small>
+    </div>`;
   }
 
   function eligibleTeachers(item, day, currentId) {
@@ -1040,7 +1075,7 @@
   function renderScheduleRows(item) {
     el('appsScheduleRows').innerHTML = meta.weekdays.map((day, index) => {
       const draft = draftSchedule[day] || { teacherId: '', slot: '' };
-      const availableSlots = item.applicationType === 'online' ? slotsForType('online') : teacherSlots(draft.teacherId);
+      const availableSlots = draft.extra ? [] : teacherSlots(draft.teacherId);
       const eligible = eligibleTeachers(item, day, draft.teacherId);
       const teacherOptions = eligible.map((teacher) => `<option value="${escapeHtml(teacher.id)}" ${teacher.id === draft.teacherId ? 'selected' : ''}>${escapeHtml(teacher.name)}${teacher.active ? '' : ' · Pasif'}</option>`).join('');
       const slotOptions = availableSlots.map((slot) => {
@@ -1048,27 +1083,47 @@
         const suffix = conflict ? ` · Dolu: ${conflict.studentName || conflict.applicationReference}` : '';
         return `<option value="${escapeHtml(slot)}" ${slot === draft.slot ? 'selected' : ''} ${conflict ? 'disabled' : ''}>${escapeHtml(slot + suffix)}</option>`;
       }).join('');
-      const conflict = occupiedBy(item.id, draft.teacherId, day, draft.slot);
-      const complete = draft.teacherId && draft.slot && !conflict;
-      return `<div class="schedule-row ${complete ? 'is-complete' : ''}" style="--day-index:${index}">
+      const timeControl = draft.extra ? `<select data-extra-time="${day}">
+        <option value="free" ${draft.slot === FLEXIBLE_SLOT ? 'selected' : ''}>Saati serbest</option>
+        <option value="fixed" ${draft.slot !== FLEXIBLE_SLOT ? 'selected' : ''}>Sabit saat</option>
+      </select>` : `<select data-schedule-slot="${day}" ${draft.teacherId ? '' : 'disabled'}><option value="">Saat seç</option>${slotOptions}</select>`;
+      return `<div class="schedule-row" style="--day-index:${index}">
         <div class="schedule-day"><span>${index + 1}</span><strong>${labels.days[day]}</strong></div>
         <label><span>Öğretmen</span><select data-schedule-teacher="${day}"><option value="">Öğretmen seç</option>${teacherOptions}</select></label>
-        <label><span>Saat</span><select data-schedule-slot="${day}" ${draft.teacherId ? '' : 'disabled'}><option value="">Saat seç</option>${slotOptions}</select></label>
-        <span class="schedule-check" aria-hidden="true">${complete ? '✓' : '—'}</span>
+        <label><span>${draft.extra ? 'Ek ders saati' : 'Saat'}</span>${timeControl}</label>
+        <button type="button" class="extra-toggle" data-extra-toggle="${day}" aria-pressed="${!!draft.extra}" aria-label="${labels.days[day]} · ${draft.extra ? 'Normal derse dön' : 'Ek ders'}">${draft.extra ? 'Normal derse dön' : '＋ Ek ders'}</button>
+        <span class="schedule-check" aria-hidden="true">—</span>
+        ${draft.extra ? extraControls(day, draft) : ''}
       </div>`;
     }).join('');
     updateAssignmentFeedback(item);
   }
 
+  function dayIssue(item, day) {
+    const row = draftSchedule[day];
+    if (!row || (!row.extra && !row.teacherId && !row.slot)) return '';
+    if (!row.teacherId || !row.slot) return 'Öğretmen ve ders saatini seçin.';
+    if (row.extra && row.endDate && row.endDate < el('appsStartDate').value) return 'Son gün başlangıçtan önce olamaz.';
+    if (row.extra && row.slot !== FLEXIBLE_SLOT && row.to <= row.from) return 'Bitiş saati başlangıçtan sonra olmalı.';
+    if (row.endDate && row.endDate < dateValue(new Date())) return '';
+    return occupiedBy(item.id, row.teacherId, day, row.slot) ? 'Bu saat başka bir dersle çakışıyor.' : '';
+  }
+
   function updateAssignmentFeedback(item) {
-    const completeCount = meta.weekdays.filter((day) => draftSchedule[day]?.teacherId && draftSchedule[day]?.slot &&
-      !occupiedBy(item.id, draftSchedule[day].teacherId, day, draftSchedule[day].slot)).length;
-    const partialDays = meta.weekdays.filter((day) => Boolean(draftSchedule[day]?.teacherId) !== Boolean(draftSchedule[day]?.slot));
+    let completeCount = 0, message = '';
+    const rows = el('appsScheduleRows').children;
+    meta.weekdays.forEach((day, index) => {
+      const issue = dayIssue(item, day);
+      const complete = draftSchedule[day]?.teacherId && !issue;
+      if (complete) completeCount++;
+      if (issue && !message) message = `${labels.days[day]} · ${issue}`;
+      rows[index].classList.toggle('is-complete', Boolean(complete));
+      rows[index].querySelector('.schedule-check').textContent = complete ? '✓' : '—';
+    });
     const feedback = el('appsAssignmentFeedback');
-    const ready = completeCount > 0 && partialDays.length === 0;
-    feedback.className = `assignment-feedback ${ready ? 'is-ready' : partialDays.length ? 'is-error' : ''}`;
-    const hint = partialDays.length ? 'Seçtiğiniz her gün için hem öğretmen hem saat belirleyin.' :
-      completeCount ? 'Program kaydedilmeye hazır.' : 'Bir veya daha fazla ders günü seçin.';
+    const ready = completeCount > 0 && !message;
+    feedback.className = `assignment-feedback ${ready ? 'is-ready' : message ? 'is-error' : ''}`;
+    const hint = message || (completeCount ? 'Program kaydedilmeye hazır.' : 'Bir veya daha fazla ders günü seçin.');
     feedback.innerHTML = `<span class="assignment-meter"><i style="--progress:${completeCount * 20}%"></i></span><strong>${completeCount} gün seçildi</strong><span>${hint}</span>`;
   }
 
@@ -1081,7 +1136,9 @@
     const placement = placementOf(id);
     draftSchedule = Object.fromEntries(meta.weekdays.map((day) => {
       const entry = placement?.schedule?.find((row) => row.day === day);
-      return [day, { teacherId: entry?.teacherId || '', slot: entry?.slot || '' }];
+      const [from, to] = entry?.slot === FLEXIBLE_SLOT ? [] : (entry?.slot || '').split('-');
+      return [day, { teacherId: entry?.teacherId || '', slot: entry?.slot || '',
+        ...(entry?.extra ? { extra: true, lessonMode: entry.lessonMode, endDate: entry.endDate, from, to } : {}) }];
     }));
     el('appsModalTitle').textContent = item.studentName;
     el('appsModalReference').textContent = `${item.reference} · ${formatDate(item.createdAt, true)}`;
@@ -1167,10 +1224,13 @@
     const item = applications.find((record) => record.id === selectedId);
     if (!item) return;
     if (item.applicationType === 'online') return saveOnlineTeacherAssignment(item);
-    const partialDays = meta.weekdays.filter((day) => Boolean(draftSchedule[day]?.teacherId) !== Boolean(draftSchedule[day]?.slot));
+    const invalidDay = meta.weekdays.find((day) => dayIssue(item, day));
+    if (invalidDay) return toast(`${labels.days[invalidDay]} · ${dayIssue(item, invalidDay)}`, 'error');
     const schedule = meta.weekdays.filter((day) => draftSchedule[day]?.teacherId && draftSchedule[day]?.slot)
-      .map((day) => ({ day, ...draftSchedule[day] }));
-    if (partialDays.length) return toast('Seçtiğiniz her gün için hem öğretmen hem saat belirleyin.', 'error');
+      .map((day) => {
+        const { teacherId, slot, extra, lessonMode, endDate } = draftSchedule[day];
+        return { day, teacherId, slot, ...(extra ? { extra, lessonMode, endDate } : {}) };
+      });
     if (!schedule.length) return toast('En az bir ders günü ve saati seçin.', 'error');
     const button = el('appsSaveAssignment');
     button.disabled = true; button.textContent = 'Plan kontrol ediliyor...';
@@ -1270,13 +1330,13 @@
       el('appsModalNotice').textContent = error.message;
       el('appsModalNotice').className = 'apps-modal-notice is-error';
     } finally {
-      button.disabled = false; button.textContent = 'Değişiklikleri kaydet';
+      button.disabled = false; button.textContent = 'Değerlendirmeyi kaydet';
     }
   }
 
   function messageFor(item, placement) {
     if (item.status === 'uygun-degil') return unsuitableApplicationMessage(item);
-    const schedule = placement.schedule || [];
+    const schedule = activeSchedule(placement);
     if (item.applicationType === 'online') {
       const teacherAssignments = placement.teacherId ? [{ teacherId: placement.teacherId, teacherName: placement.teacherName }] : schedule;
       const assignedTeachers = [...new Map(teacherAssignments.map((entry) => {
@@ -1293,17 +1353,23 @@
     }
     const groups = [];
     schedule.forEach((entry) => {
-      const key = `${entry.teacherId}|${entry.slot}`;
+      const key = `${entry.teacherId}|${entry.slot}|${entry.lessonMode || item.applicationType}`;
       let group = groups.find((row) => row.key === key);
       if (!group) {
-        group = { key, teacher: entry.teacherName || teacherOf(entry.teacherId)?.name || 'Belirtilmedi', slot: entry.slot, days: [] };
+        group = { key, teacher: entry.teacherName || teacherOf(entry.teacherId)?.name || 'Belirtilmedi', slot: entry.slot, lessonMode: entry.lessonMode, days: [] };
         groups.push(group);
       }
       group.days.push(labels.days[entry.day] || entry.day);
     });
     const place = item.applicationType === 'online' ? 'online olarak' : "BİRLİKTE İYİLİK AKADEMİ'de";
     let programText = '';
-    if (groups.length === 1) {
+    const hasExtra = schedule.some((entry) => entry.extra);
+    if (hasExtra) {
+      programText = `aşağıdaki gibidir.\n\n${groups.map((group) => {
+        const time = group.slot === FLEXIBLE_SLOT ? 'Saati öğretmenle belirlenir' : group.slot;
+        return `• *${group.days.join(', ')} · ${labels.type[group.lessonMode || item.applicationType]}* — ${time} · ${group.teacher}`;
+      }).join('\n')}`;
+    } else if (groups.length === 1) {
       const group = groups[0];
       programText = `*${group.days.join(', ')} günleri ${group.slot.replace(':', '.').replace('-', ' - ').replace(':', '.')} saatleri* arasında ${place} gerçekleşecektir.\n\nHoca Adı: *${group.teacher.toLocaleUpperCase('tr-TR')}*`;
     } else {
@@ -1313,7 +1379,7 @@
     const startText = Number.isFinite(start.getTime())
       ? new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }).format(start).toLocaleUpperCase('tr-TR')
       : placement.startDate;
-    return `🌸 *BİRLİKTE İYİLİK AKADEMİ BİLGİLENDİRME* 🌸\n\nDeğerli Velimiz,\n\n*${item.studentName}*'ın Kur'an-ı Kerim ve Güzel Ahlak Kursu'ndaki programı ${programText}\n\nKursumuza *${startText}* günü itibariyle başlayabilir.\n\nEğitimlerimizin verimli geçebilmesi için öğrencimizin ders saatlerine riayet etmesi, ders saatinden 5 dakika önce sınıfında bulunması konusunda sizlerin de hassasiyet göstermenizi rica ederiz.\n\nTeşekkür eder, hayırlı günler dileriz. 😊\n\n*BİRLİKTE İYİLİK AKADEMİ*`;
+    return `🌸 *BİRLİKTE İYİLİK AKADEMİ BİLGİLENDİRME* 🌸\n\nDeğerli Velimiz,\n\n*${item.studentName}*'ın Kur'an-ı Kerim ve Güzel Ahlak Kursu'ndaki programı ${programText}\n\nKursumuza *${startText}* günü itibariyle başlayabilir.\n\n${hasExtra ? 'Ders saatleri ve katılım ayrıntıları için öğretmeninizle iletişimde kalmanızı rica ederiz.' : 'Eğitimlerimizin verimli geçebilmesi için öğrencimizin ders saatlerine riayet etmesi, ders saatinden 5 dakika önce sınıfında bulunması konusunda sizlerin de hassasiyet göstermenizi rica ederiz.'}\n\nTeşekkür eder, hayırlı günler dileriz. 😊\n\n*BİRLİKTE İYİLİK AKADEMİ*`;
   }
 
   function nameWithCase(name, grammaticalCase) {
@@ -1347,7 +1413,7 @@
     const item = applications.find((record) => record.id === id);
     const placement = placementOf(id);
     if (!item) return;
-    if (item.status !== 'uygun-degil' && !placement) return toast('Önce ders planını tamamlayın.', 'error');
+    if (item.status !== 'uygun-degil' && !hasCurrentPlan(placement)) return toast('Önce ders planını tamamlayın.', 'error');
     const message = messageFor(item, placement);
     const rawPhone = item.guardianPhone || item.motherPhone || item.secondGuardianPhone || item.fatherPhone || '';
     let phone = String(rawPhone).replace(/\D/g, '');
@@ -1376,15 +1442,14 @@
   function printTeacherProgram(teacherId) {
     const teacher = programTeachers(programEntries()).find((item) => item.id === teacherId);
     if (!teacher) return toast('Öğretmen programı bulunamadı.', 'error');
-    const slots = slotsForType(activeApplicationType);
     const entries = programEntries().filter((entry) => entry.teacherId === teacherId)
-      .sort((a, b) => meta.weekdays.indexOf(a.day) - meta.weekdays.indexOf(b.day) || slots.indexOf(a.slot) - slots.indexOf(b.slot));
+      .sort((a, b) => meta.weekdays.indexOf(a.day) - meta.weekdays.indexOf(b.day) || rangeMinutes(a.slot).start - rangeMinutes(b.slot).start);
     if (!entries.length) return toast('Yazdırılacak atanmış ders bulunmuyor.', 'error');
     const rowsByStudentAndTime = new Map();
     entries.forEach((entry) => {
-      const key = `${entry.applicationId}:${entry.slot}`;
+      const key = `${entry.applicationId}:${entry.slot}:${entry.lessonMode || ''}`;
       if (!rowsByStudentAndTime.has(key)) {
-        rowsByStudentAndTime.set(key, { name: entry.studentName, slot: entry.slot, days: [] });
+        rowsByStudentAndTime.set(key, { name: entry.studentName + (entry.extra ? ` · ${labels.type[entry.lessonMode]}` : ''), slot: entry.slot, days: [] });
       }
       const row = rowsByStudentAndTime.get(key);
       if (!row.days.includes(entry.day)) row.days.push(entry.day);
@@ -1483,6 +1548,7 @@
         const entry = placement?.schedule?.find((scheduled) => scheduled.day === day);
         row[`${labels.days[day]} Öğretmen`] = entry?.teacherName || teacherOf(entry?.teacherId)?.name || '';
         row[`${labels.days[day]} Saat`] = entry?.slot || '';
+        row[`${labels.days[day]} Ders şekli`] = entry ? labels.type[entry.lessonMode || item.applicationType] : '';
       });
       return row;
     });
@@ -1575,7 +1641,7 @@
       'Öğretmen': row.teacherName,
       'Öğrenci': row.studentName,
       'Başvuru No': row.applicationReference,
-      'Eğitim Türü': labels.type[row.applicationType] || row.applicationType,
+      'Eğitim Türü': labels.type[row.lessonMode || row.applicationType] || row.applicationType,
       'Yoklama Durumu': labels.attendance[row.status] || row.status,
       'Not': row.note || '',
       'Son Güncelleme': row.updatedAt ? formatDate(row.updatedAt, true) : ''
@@ -2100,17 +2166,49 @@
       feedback.className = `assignment-feedback ${teacher ? 'is-ready' : ''}`;
       feedback.innerHTML = teacher ? `<strong>${escapeHtml(teacher.name)} seçildi.</strong><span>Öğretmen atamasını kaydet düğmesiyle onaylayın.</span>` : '<span>Öğrenci için bir öğretmen seçin.</span>';
     });
+    el('appsStartDate').addEventListener('change', () => {
+      const item = applications.find((record) => record.id === selectedId);
+      if (item && item.applicationType === 'yuz-yuze') renderScheduleRows(item);
+    });
+    el('appsScheduleRows').addEventListener('click', (event) => {
+      const toggle = event.target.closest('[data-extra-toggle]');
+      const item = applications.find((record) => record.id === selectedId);
+      if (!toggle || !item) return;
+      const day = toggle.dataset.extraToggle;
+      const row = draftSchedule[day];
+      draftSchedule[day] = row.extra ? { teacherId: row.teacherId, slot: '' }
+        : { teacherId: row.teacherId, slot: FLEXIBLE_SLOT, extra: true, lessonMode: 'online', endDate: '' };
+      renderScheduleRows(item);
+      el('appsScheduleRows').querySelector(`[data-extra-toggle="${day}"]`).focus({ preventScroll: true });
+    });
     el('appsScheduleRows').addEventListener('change', (event) => {
       const item = applications.find((record) => record.id === selectedId);
       if (!item) return;
       if (event.target.matches('[data-schedule-teacher]')) {
         const day = event.target.dataset.scheduleTeacher;
-        draftSchedule[day] = { teacherId: event.target.value, slot: '' };
+        const row = draftSchedule[day];
+        if (row.extra && event.target.value) row.teacherId = event.target.value;
+        else draftSchedule[day] = { teacherId: event.target.value, slot: '' };
         renderScheduleRows(item);
       } else if (event.target.matches('[data-schedule-slot]')) {
         const day = event.target.dataset.scheduleSlot;
         draftSchedule[day].slot = event.target.value;
         renderScheduleRows(item);
+      } else {
+        const { extraTime, extraMode, extraEnd, extraStart, extraFinish } = event.target.dataset;
+        const day = extraTime || extraMode || extraEnd || extraStart || extraFinish;
+        const row = draftSchedule[day];
+        if (!row?.extra) return;
+        if (extraMode) row.lessonMode = event.target.value;
+        if (extraEnd) row.endDate = event.target.value;
+        if (extraStart) row.from = event.target.value;
+        if (extraFinish) row.to = event.target.value;
+        if (extraTime || extraStart || extraFinish) {
+          row.slot = extraTime && event.target.value === 'free' ? FLEXIBLE_SLOT :
+            row.from && row.to ? `${row.from}-${row.to}` : '';
+        }
+        if (extraTime) renderScheduleRows(item);
+        else updateAssignmentFeedback(item);
       }
     });
     el('appsTableBody').addEventListener('click', (event) => {

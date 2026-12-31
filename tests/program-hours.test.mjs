@@ -81,3 +81,18 @@ test('custom teachers can return to the common template when their assigned less
   assert.deepEqual(teacherProgramSlots(result.records, 'c'), slots);
   assert.equal(programDay('2026-10-21T22:30:00Z'), '2026-10-22', 'day boundaries follow Istanbul');
 });
+
+test('ek dersin saati ve yoklaması ortak program değişse de korunur, çakışma reddedilir', () => {
+  const records = base();
+  const extra = placement('ek', 'a', '19:00-19:20');
+  Object.assign(extra.schedule[0], { extra: true, lessonMode: 'online', endDate: '2026-10-29' });
+  records.push(extra, { kind: 'attendance', applicationId: 'ek', teacherId: 'a', applicationType: 'yuz-yuze',
+    lessonDate: '2026-10-22', extra: true, slot: '19:00-19:20', status: 'katildi' });
+  const result = edit(records, [{ previousSlot: slots[0], slot: '18:40-19:00' }, ...rows(slots.slice(1))]);
+  assert.equal(result.value.changedLessons, 2);
+  assert.deepEqual(result.records.find((item) => item.id === 'ek'), extra);
+  assert.equal(result.records.find((item) => item.kind === 'attendance').slot, '19:00-19:20');
+  assert.equal(scheduleForDate(extra, '2026-10-29').length, 1);
+  assert.equal(scheduleForDate(extra, '2026-10-30').length, 0);
+  assert.throws(() => edit(records, [{ previousSlot: slots[0], slot: '18:50-19:10' }, ...rows(slots.slice(1))]), /ek dersle/);
+});

@@ -1,7 +1,7 @@
 import { archiveStamp, listArchiveVersions, loadArchive, saveArchive, storeConfigured } from './_bia-store.js';
 import { clientIpFrom, rateLimitMessage, takeLoginAttempt } from './_bia-rate-limit.js';
 import { applicationHistory, trackApplicationChanges } from './_bia-application-history.js';
-import { DEFAULT_PROGRAM_SLOTS, applyProgramHours, availableProgramSlots, programDay, programHours, scheduleForDate, scheduleHistory, teacherProgramSlots } from './_bia-program-hours.js';
+import { FLEXIBLE_SLOT, lessonsOverlap, slotRange, DEFAULT_PROGRAM_SLOTS, applyProgramHours, availableProgramSlots, programDay, programHours, scheduleForDate, scheduleHistory, teacherProgramSlots } from './_bia-program-hours.js';
 
 // Arşiv adları geçmişten kalma ".enc.json" ekini korur; veriler artık düz JSONB olarak
 // PostgreSQL'de tutulur (bkz. _bia-store.js).
@@ -446,11 +446,18 @@ function assertTeacherViewDate(value) {
   return date;
 }
 
-function normalizeSchedule(schedule) {
+function normalizeSchedule(schedule, startDate) {
   if (!Array.isArray(schedule)) throw new RequestError('Ders planı geçersiz.');
-  const normalized = schedule.map((entry) => ({
-    day: cleanText(entry.day, 20), teacherId: cleanText(entry.teacherId, 80), slot: cleanText(entry.slot, 20)
-  }));
+  const normalized = schedule.map((entry) => {
+    if (!entry || typeof entry !== 'object') throw new RequestError('Ders planı geçersiz.');
+    const row = { day: cleanText(entry.day, 20), teacherId: cleanText(entry.teacherId, 80), slot: cleanText(entry.slot, 20) };
+    if (entry.extra !== true) return row;
+    if (!['online', 'yuz-yuze'].includes(entry.lessonMode)) throw new RequestError('Ek dersin şeklini seçin.');
+    if (row.slot !== FLEXIBLE_SLOT && !slotRange(row.slot)) throw new RequestError('Ek dersin başlangıç ve bitiş saatlerini kontrol edin.');
+    const endDate = entry.endDate ?? '';
+    if (endDate !== '' && (!validDate(endDate) || endDate < startDate)) throw new RequestError('Ek dersin son gününü kontrol edin.');
+    return { ...row, extra: true, lessonMode: entry.lessonMode, endDate };
+  });
   if (!normalized.length) throw new RequestError('En az bir ders günü atayın.');
   const daySet = new Set(normalized.map((entry) => entry.day));
   if (daySet.size !== normalized.length || normalized.some((entry) =>
@@ -458,6 +465,10 @@ function normalizeSchedule(schedule) {
     throw new RequestError('Her ders günü için farklı bir gün, öğretmen ve saat seçin.');
   }
   return WEEKDAYS.filter((day) => daySet.has(day)).map((day) => normalized.find((entry) => entry.day === day));
+}
+
+function lessonDetails(entry) {
+  return entry?.extra ? { extra: true, lessonMode: entry.lessonMode } : {};
 }
 
 function placementFor(records, applicationId) {
@@ -582,17 +593,19 @@ export default async function handler(req, context) {
     const calendarDeliveries = new Map(planning.records
       .filter((item) => item.kind === 'calendar-delivery' && item.year === CALENDAR_DELIVERY_YEAR)
       .map((item) => [item.applicationId, item]));
+    const directoryDate = programDay();
     const items = placements.flatMap((placement) => {
       const application = applications.get(placement.applicationId);
       if (!application || application.status !== 'kayit-tamamlandi') return [];
-      const teacherDetails = [...new Set((placement.schedule || []).map((entry) => entry.teacherId))]
+      const activeSchedule = scheduleForDate(placement, directoryDate);
+      const teacherDetails = [...new Set(activeSchedule.map((entry) => entry.teacherId))]
         .map((id) => teachers.get(id)).filter(Boolean)
         .map((teacher) => ({
           id: teacher.id, name: teacher.name, phone: teacher.phone,
-          days: WEEKDAYS.filter((day) => (placement.schedule || []).some((entry) => entry.teacherId === teacher.id && entry.day === day)),
-          schedule: (placement.schedule || [])
-            .filter((entry) => entry.teacherId === teacher.id && WEEKDAYS.includes(entry.day) && teacherProgramSlots(planning.records, teacher.id).includes(entry.slot))
-            .map((entry) => ({ day: entry.day, slot: entry.slot }))
+          days: WEEKDAYS.filter((day) => activeSchedule.some((entry) => entry.teacherId === teacher.id && entry.day === day)),
+          schedule: activeSchedule
+            .filter((entry) => entry.teacherId === teacher.id && WEEKDAYS.includes(entry.day) && (entry.extra || teacherProgramSlots(planning.records, teacher.id).includes(entry.slot)))
+            .map((entry) => ({ day: entry.day, slot: entry.slot, ...lessonDetails(entry) }))
             .sort((a, b) => WEEKDAYS.indexOf(a.day) - WEEKDAYS.indexOf(b.day) || slotMinutes(a.slot) - slotMinutes(b.slot))
         }));
       if (!teacherDetails.length) return [];
@@ -677,7 +690,7 @@ export default async function handler(req, context) {
           return {
             applicationId: placement.applicationId, applicationReference: placement.applicationReference,
             studentName: placement.studentName, applicationType: placement.applicationType,
-            startDate: placement.startDate, day, slot: entry.slot,
+            startDate: placement.startDate, day, slot: entry.slot, ...lessonDetails(entry),
             status: holiday ? 'tatil' : attendance?.status || '', note: noteRecord?.note || '', noteDate: noteRecord?.lessonDate || '',
             attendanceId: attendance?.id || '', updatedAt: attendance?.updatedAt || ''
           };
@@ -982,7 +995,7 @@ export default async function handler(req, context) {
             const attendance = {
               kind: 'attendance', id: existing?.id || crypto.randomUUID(), teacherId: teacher.id,
               teacherName: currentTeacher.name, applicationId, applicationReference: lesson.applicationReference,
-              studentName: lesson.studentName, applicationType: lesson.applicationType,
+              studentName: lesson.studentName, applicationType: lesson.applicationType, ...lessonDetails(lesson),
               lessonDate: date, day, slot, status, note, ...(existing?.slotAtAttendance ? { slotAtAttendance: existing.slotAtAttendance } : {}), isDemo: Boolean(existing?.isDemo ||
                 records.find((item) => item.kind === 'placement' && item.applicationId === applicationId)?.isDemo),
               createdAt: existing?.createdAt || now, updatedAt: now, updatedBy: currentTeacher.name
@@ -1109,6 +1122,7 @@ export default async function handler(req, context) {
             teacherName: records.find((item) => item.kind === 'teacher' && item.id === teacherId)?.name || existing?.teacherName || 'Öğretmen',
             applicationId, applicationReference: placement.applicationReference, studentName: placement.studentName,
             applicationType: placement.applicationType, lessonDate: date, day, slot, status,
+            ...lessonDetails(scheduleForDate(placement, date).find((entry) => entry.day === day)),
             note: existing?.note || '', ...(existing?.slotAtAttendance ? { slotAtAttendance: existing.slotAtAttendance } : {}), isDemo: Boolean(existing?.isDemo || placement.isDemo),
             createdAt: existing?.createdAt || now, updatedAt: now, updatedBy: adminIdentity(admin)
           };
@@ -1417,12 +1431,13 @@ export default async function handler(req, context) {
         const application = await requireApplication(applicationId, body.applicationCreatedAt);
         if (application.applicationType === 'online') throw new RequestError('Online öğrenciler için yalnızca öğretmen ataması yapılabilir.', 409);
         if (!validDate(body.startDate)) throw new RequestError('Başlangıç tarihi seçin.');
-        const schedule = normalizeSchedule(body.schedule);
+        const schedule = normalizeSchedule(body.schedule, body.startDate);
         const saved = await mutateArchive(PLANNING_FILE, (records) => {
           if (body.programRevision !== undefined && body.programRevision !== programHours(records).revision) throw new RequestError('Ders saatleri değişti. Programı yenileyip tekrar deneyin.', 409);
           const teachers = new Map(records.filter((item) => item.kind === 'teacher').map((item) => [item.id, item]));
           const existing = placementFor(records, applicationId);
           if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== (existing?.updatedAt || '')) throw new RequestError('Öğrencinin programı başka bir oturumda değişti. Programı yenileyin.', 409);
+          const today = programDay();
           const hydratedSchedule = schedule.map((entry) => {
             const teacher = teachers.get(entry.teacherId);
             if (!teacher) throw new RequestError(`${entry.day} için öğretmen seçin.`);
@@ -1434,15 +1449,31 @@ export default async function handler(req, context) {
             if (!teacher.modes.includes(application.applicationType)) throw new RequestError(`${teacher.name}, bu eğitim türünde ders vermiyor.`, 409);
             if (!teacher.days.includes(entry.day)) throw new RequestError(`${teacher.name}, seçilen günde çalışmıyor.`, 409);
             if (!entry.slot) throw new RequestError(`${entry.day} için saat seçin.`);
-            if (!teacherProgramSlots(records, teacher.id).includes(entry.slot)) throw new RequestError(`${entry.slot}, bu hocanın ders saatleri arasında değil.`, 409);
+            if (!entry.extra && !teacherProgramSlots(records, teacher.id).includes(entry.slot)) throw new RequestError(`${entry.slot}, bu hocanın ders saatleri arasında değil.`, 409);
             const conflict = records.find((item) => item.kind === 'placement' && item.applicationId !== applicationId &&
-              (item.schedule || []).some((assigned) => assigned.teacherId === entry.teacherId &&
-                assigned.day === entry.day && assigned.slot === entry.slot));
+              (item.schedule || []).some((assigned) =>
+                lessonsOverlap(entry, assigned, [today, body.startDate, item.startDate || ''].sort().at(-1))));
             if (conflict) {
               throw new RequestError(`${teacher.name}, ${entry.day} ${entry.slot} saatinde ${conflict.studentName || conflict.applicationReference || 'başka bir öğrenci'} için dolu.`, 409);
             }
             return { ...entry, teacherName: teacher.name };
           });
+          // A change of lesson mode keeps the same attendance identity. Moving a
+          // marked lesson to a new time keeps the original time for the audit trail.
+          if (existing) {
+            for (const mark of records.filter((r) => r.kind === 'attendance' && r.applicationId === applicationId && r.lessonDate === today)) {
+              const old = scheduleForDate(existing, today).find((e) => e.day === mark.day && e.teacherId === mark.teacherId && e.slot === mark.slot);
+              const current = hydratedSchedule.find((e) => e.day === mark.day && e.teacherId === mark.teacherId);
+              if (!old || !current || (!old.extra && !current.extra) || (current.endDate && current.endDate < today)) continue;
+              if (mark.slot !== current.slot) {
+                mark.slotAtAttendance ||= mark.slot;
+                mark.slot = current.slot;
+              }
+              delete mark.extra;
+              delete mark.lessonMode;
+              Object.assign(mark, lessonDetails(current));
+            }
+          }
           const now = new Date().toISOString();
           const placement = {
             kind: 'placement', id: existing?.id || crypto.randomUUID(), applicationId,

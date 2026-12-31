@@ -277,10 +277,15 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
 @media (max-width: 360px) {
   .week-day > small { display: none; }
   .week-day { min-height: 56px; }
-  .lesson-mode { display: none; }
+  .lesson-summary { flex-wrap: wrap; gap: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
+
+.extra-heading { display: flex; align-items: baseline; gap: 10px; margin: 12px 0 0; font-size: .95rem; }
+.extra-heading span, .lesson-time small { color: var(--muted); font-weight: 650; font-size: .7rem; }
+.lesson-time small { display: block; margin-top: 4px; }
+.lesson-mode.is-online { background: #eee7fe; color: #5d329d; }

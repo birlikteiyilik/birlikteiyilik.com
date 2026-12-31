@@ -156,6 +156,7 @@
     el('daySubheading').textContent = allHoliday ? 'Bugünün dersleri tatil olarak işaretli. Yoklama ve katılım oranlarına dahil edilmez.' : isFuture
       ? lessons.length ? 'İleri tarihli ders programınızı önceden görüntülüyorsunuz. Yoklama, ders günü açılacaktır.' : 'Bu tarih için atanmış bir ders görünmüyor.'
       : activeLessons.length ? `${activeLessons.length} birebir ders planlandı. Yoklamayı ders sonrasında tamamlayın.` : 'Bu gün için planlanmış bir ders bulunmuyor.';
+    const firstFlexible = lessons.findIndex((lesson) => lesson.slot === 'Saati serbest');
     list.innerHTML = lessons.map((lesson, index) => {
       const isSaving = saving.has(attendanceKey(lesson, selectedDate));
       const isHoliday = lesson.status === 'tatil';
@@ -165,10 +166,12 @@
       const contact = whatsapp
         ? `<a class="lesson-whatsapp" href="${whatsapp}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(lesson.studentName)} velisine WhatsApp mesajı yaz" title="Veliye WhatsApp mesajı yaz"><img src="/images/qr/whatsapp.svg" width="21" height="21" alt=""></a>`
         : '<span class="lesson-whatsapp is-unavailable" role="img" aria-label="Geçerli veli telefonu bulunamadı" title="Geçerli veli telefonu bulunamadı"><img src="/images/qr/whatsapp.svg" width="21" height="21" alt=""></span>';
-      return `<article class="lesson-card${isSaving ? ' is-saving' : ''}" style="--index:${index}" aria-busy="${isSaving}">
-        <time class="lesson-time">${escapeHtml(lesson.slot.split('-')[0])}</time>
+      const mode = lesson.lessonMode || lesson.applicationType;
+      const heading = index === firstFlexible ? '<h3 class="extra-heading">Ek dersler <span>Saati serbest</span></h3>' : '';
+      return `${heading}<article class="lesson-card${isSaving ? ' is-saving' : ''}" style="--index:${index}" aria-busy="${isSaving}">
+        <span class="lesson-time">${lesson.slot === 'Saati serbest' ? 'Serbest' : escapeHtml(lesson.slot.split('-')[0])}${lesson.extra && lesson.slot !== 'Saati serbest' ? '<small>Ek ders</small>' : ''}</span>
         <div class="lesson-surface">
-          <header class="lesson-summary"><div class="student-info"><div class="lesson-student-name"><strong>${escapeHtml(lesson.studentName)}</strong>${contact}</div><span>${escapeHtml(lesson.applicationReference || '')}</span></div><span class="lesson-mode">${escapeHtml(labels.type[lesson.applicationType] || lesson.applicationType)}</span></header>
+          <header class="lesson-summary"><div class="student-info"><div class="lesson-student-name"><strong>${escapeHtml(lesson.studentName)}</strong>${contact}</div><span>${escapeHtml(lesson.applicationReference || '')}</span></div><span class="lesson-mode${mode === 'online' ? ' is-online' : ''}">${escapeHtml(labels.type[mode] || mode)}</span></header>
           <div class="attendance-controls" role="group" aria-label="${escapeHtml(lesson.studentName)} yoklama durumu">
             ${isHoliday ? '<span class="lesson-holiday">Tatil · Yoklama oranlarına dahil edilmez.</span>' : ['katildi', 'gelmedi', 'mazeretli'].map((status) => `<button type="button" class="status-action${active(status)}" data-lesson-key="${escapeHtml(lessonKey(lesson))}" data-status="${status}" aria-pressed="${lesson.status === status}" ${isFuture || isSaving ? 'disabled' : ''}><svg><use href="#${icon[status]}"></use></svg>${labels.status[status]}</button>`).join('')}
           </div>
