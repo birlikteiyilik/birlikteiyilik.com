@@ -125,3 +125,67 @@ test('ek dersin önceki online günleri, yüz yüze geçişi ve son günü rapor
   assert.equal(rows[1]['Eğitim Türü'], 'Yüz yüze');
   assert.equal(rows[1]['Saat'], 'Saati serbest');
 });
+
+const awaiting = {
+  ...placement, startDate: dates[1], applicationReference: 'TEST',
+  schedule: [{ teacherId: teacher.id, day: 'pazartesi', slot: 'Saati serbest', extra: true, lessonMode: 'online' }]
+};
+
+test('ilk günü gelmeyen öğrenci listelenir, yoklama veya devamsızlık sayılmaz', () => {
+  const { api, el } = reports([], [], [awaiting]);
+  el('reportsTeacher').value = teacher.id;
+  api.render();
+  assert.equal(el('reportsStudentResult').textContent, 1);
+  const html = el('reportsStudentTableBody').innerHTML;
+  assert.match(html, /Henüz başlamadı/);
+  assert.match(html, /26 Ekim Pazartesi/);
+  assert.match(html, /Online · Saati serbest/);
+  assert.doesNotMatch(html, /%0|data-attendance-message|gelmedi|devamsız/);
+  assert.equal(el('reportsExpected').textContent, 0);
+  assert.equal(el('reportsMissing').textContent, 0);
+  assert.equal(api.exportRows().length, 0);
+  assert.equal(api.streaks().size, 0);
+  el('reportsTeacher').value = 'other';
+  api.render();
+  assert.equal(el('reportsStudentResult').textContent, 0);
+  el('reportsTeacher').value = '';
+  el('reportsSearch').value = 'bulunmayan';
+  api.render();
+  assert.equal(el('reportsStudentResult').textContent, 0);
+  el('reportsSearch').value = 'test';
+  api.render();
+  assert.equal(el('reportsStudentResult').textContent, 1);
+  el('reportsTo').value = dates[1];
+  api.render();
+  assert.equal(el('reportsStudentResult').textContent, 0, 'geçmiş dönem listesi değişmez');
+});
+
+test('tatil, son gün ve birden çok ders arasından en yakın ilk gün dikkate alınır', () => {
+  const upcoming = { ...awaiting, schedule: [...awaiting.schedule,
+    { teacherId: teacher.id, day: 'cuma', slot }, { teacherId: teacher.id, day: 'persembe', slot }] };
+  const closed = [{ ...holiday, lessonDate: '2026-10-22' }];
+  const { api, el } = reports([], closed, [upcoming]);
+  api.render();
+  assert.equal(el('reportsStudentResult').textContent, 1);
+  assert.match(el('reportsStudentTableBody').innerHTML, /23 Ekim Cuma/);
+  assert.match(el('reportsStudentTableBody').innerHTML, /Yüz yüze · 15:00-15:20/);
+  const expired = reports([], [], [{ ...awaiting, schedule: [{ ...awaiting.schedule[0], endDate: '2026-10-25' }] }]);
+  expired.api.render();
+  assert.equal(expired.el('reportsStudentResult').textContent, 0);
+});
+
+test('yeni öğretmen geçmiş günlere eklenmez ve ilk ders günü tek normal yoklama satırı olur', () => {
+  const changed = { ...awaiting, startDate: dates[0], programScheduleHistory: [{
+    beforeDate: dates[1], schedule: [{ teacherId: 'other', day: 'pazartesi', slot }]
+  }] };
+  const { api, el } = reports([], [], [changed]);
+  el('reportsTeacher').value = teacher.id;
+  api.render();
+  assert.match(el('reportsStudentTableBody').innerHTML, /26 Ekim Pazartesi/);
+  const started = reports([], [], [{ ...awaiting, schedule: [{ ...awaiting.schedule[0], day: 'carsamba' }] }]);
+  started.api.render();
+  assert.equal(started.el('reportsStudentResult').textContent, 1);
+  assert.equal(started.el('reportsExpected').textContent, 1);
+  assert.equal(started.el('reportsMissing').textContent, 1);
+  assert.doesNotMatch(started.el('reportsStudentTableBody').innerHTML, /Henüz başlamadı/);
+});
