@@ -8,13 +8,14 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-square.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Marcellus&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&display=swap">
 <!--
   Kandil tebrik listesi: her kişiye isimli tebrik kartı, Kopyala + WhatsApp'ta Gönder.
   Bu dosyada isim ya da telefon YOKTUR (depo herkese açık). Liste /api/bia-kandil üzerinden
   yalnızca yönetici oturumuna gelir; Excel bu sayfada tarayıcıda okunup veritabanına kaydedilir.
 -->
 <style>
+@font-face{font-family:Marcellus;src:url("/yonetim/kandil-gorsel/marcellus.ttf") format("truetype");font-display:swap}
 :root{color-scheme:light dark;
   --bg:light-dark(#f7f0e4,#17140f); --card:light-dark(#fffaf1,#211d16); --ink:light-dark(#26241f,#efe6d2);
   --muted:light-dark(#7a7163,#a89d88); --line:light-dark(#e6dcc8,#3a3328); --gold:light-dark(#9c7425,#d9b66a);
@@ -94,7 +95,7 @@ dialog button{position:absolute;top:8px;right:8px;width:44px;height:44px;border-
     </div>
     <div class="row">
       <label for="kandil">Kandil</label>
-      <input type="text" id="kandil" value="Regaib Kandili" maxlength="80">
+      <input type="text" id="kandil" value="Mirâc Kandili" readonly>
     </div>
     <div class="note" id="onizleme"></div>
     <div class="row">
@@ -119,15 +120,12 @@ dialog button{position:absolute;top:8px;right:8px;width:44px;height:44px;border-
 
 <script>
 {
-const API = "/api/bia-kandil";
+const API = "/api/bia-kandil?kart=mirac";
 const GORSEL = "/yonetim/kandil-gorsel/";
-const T = { ink:"#26241f", accent:["#c9a14e","#9c7425"], rule:"rgba(176,138,58,.85)", logo:["#a8802c","#86601a","#5c400d"] };
-const LS = { x:.115, eyebrow:.275, eyebrowSize:.0185, big:.42, bigSize:.148, line2:.545, line2Size:.108,
-  wish:.627, wishSize:.0235, rule:.685, name:.75, nameSize:.031, logoY:.826, logoH:.104, maxW:.46 };
 const SIZE = 1600; // WhatsApp görselleri zaten 1600 px'e indiriyor
 const $ = id => document.getElementById(id);
 const st = { token: sessionStorage.getItem("biaToken") || "", liste: null, surum: 0, copied: null, aday: null };
-const imgs = {};
+let zemin;
 let useWeb = false;
 try { useWeb = localStorage.getItem("kandil-web") === "1"; } catch (e) {}
 
@@ -154,38 +152,36 @@ function girisGerekli(){
 }
 
 /* ---------- Kart ---------- */
-function vgrad(c, y0, y1, stops){ const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); return g; }
-function spacedLeft(c, text, x, y, font, size, track, maxW, minSize){
-  const ch = [...text]; let ws, total, sp;
-  for (;;){ c.font = font(size); sp = size * track; ws = ch.map(k => c.measureText(k).width);
-    total = ws.reduce((a, b) => a + b, 0) + sp * (ch.length - 1);
-    if (total <= maxW || size <= minSize) break; size *= .95; }
-  let cx = x; c.textAlign = "left"; ch.forEach((k, i) => { c.fillText(k, cx, y); cx += ws[i] + sp; });
-}
-let logoCache = null;
-function tintedLogo(w, h){
-  if (logoCache && logoCache.width === w) return logoCache;
-  const o = document.createElement("canvas"); o.width = w; o.height = h; const g2 = o.getContext("2d");
-  g2.drawImage(imgs.logo, 0, 0, w, h); g2.globalCompositeOperation = "source-in";
-  const g = g2.createLinearGradient(0, 0, w * .4, h); T.logo.forEach((s, i) => g.addColorStop(i / (T.logo.length - 1), s));
-  g2.fillStyle = g; g2.fillRect(0, 0, w, h); return (logoCache = o);
-}
+// Onaylı şablonda başlık, ince düzeltme işareti ve logo sabittir.
+// Adı 1600 px koordinatlarında dizerek önizleme ve kopyada aynı satırları kullan.
 function drawCard(canvas, name){
-  const c = canvas.getContext("2d"), S = canvas.width, x0 = S * LS.x, maxW = S * LS.maxW, up = s => s.toLocaleUpperCase("tr-TR");
-  c.drawImage(imgs.bg, 0, 0, S, S); c.textBaseline = "alphabetic";
-  c.fillStyle = vgrad(c, S * (LS.eyebrow - .02), S * LS.eyebrow, T.accent);
-  spacedLeft(c, up("Üç Ayların İlk Kandili"), x0, S * LS.eyebrow, s => `400 ${s}px Marcellus`, S * LS.eyebrowSize, .34, maxW, 4);
-  c.textAlign = "left"; c.fillStyle = T.ink;
-  c.font = `600 ${S * LS.bigSize}px "Cormorant Garamond"`; c.fillText("Regaib", x0 - S * .006, S * LS.big);
-  c.font = `italic 500 ${S * LS.line2Size}px "Cormorant Garamond"`; c.fillText("Kandilinizi", x0, S * LS.line2);
-  c.fillStyle = vgrad(c, S * (LS.wish - .02), S * LS.wish, T.accent);
-  spacedLeft(c, up("Tebrik Ederim"), x0, S * LS.wish, s => `400 ${s}px Marcellus`, S * LS.wishSize, .32, maxW, 4);
-  const ry = S * LS.rule, g = c.createLinearGradient(x0, 0, x0 + S * .14, 0);
-  g.addColorStop(0, T.rule); g.addColorStop(1, "rgba(0,0,0,0)");
-  c.strokeStyle = g; c.lineWidth = Math.max(1, S * .0013); c.beginPath(); c.moveTo(x0, ry); c.lineTo(x0 + S * .14, ry); c.stroke();
-  c.fillStyle = T.ink; spacedLeft(c, up(name.trim()), x0, S * LS.name, s => `400 ${s}px Marcellus`, S * LS.nameSize, .14, maxW, S * .016);
-  const lh = S * LS.logoH, lw = lh * imgs.logo.width / imgs.logo.height;
-  c.drawImage(tintedLogo(Math.round(lw * 2), Math.round(lh * 2)), (S - lw) / 2, S * LS.logoY, lw, lh);
+  const c = canvas.getContext("2d");
+  c.scale(canvas.width / SIZE, canvas.height / SIZE);
+  c.imageSmoothingQuality = "high";
+  c.drawImage(zemin, 0, 0, SIZE, SIZE);
+  c.fillStyle = "#153a42";
+  const ad = name.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
+  const genislik = s => c.measureText(s).width;
+  function satir(s, y, boy, aralik){
+    c.font = boy + "px Marcellus";
+    c.letterSpacing = aralik + "px";
+    c.fillText(s, 173 + c.measureText(s).actualBoundingBoxLeft, y, 725);
+  }
+  c.font = "49px Marcellus";
+  c.letterSpacing = "5px";
+  const kelimeler = ad.split(" ");
+  if (genislik(ad) <= 1020 || kelimeler.length === 1) {
+    satir(ad, 1178, 52, 5);
+    return;
+  }
+  // Uzun adları sözcük bölmeden, genişlikleri en yakın iki satıra ayır.
+  let satirlar, enDar = Infinity;
+  for (let i = 1; i < kelimeler.length; i++) {
+    const aday = [kelimeler.slice(0, i).join(" "), kelimeler.slice(i).join(" ")];
+    const genis = Math.max(...aday.map(genislik));
+    if (genis < enDar) { enDar = genis; satirlar = aday; }
+  }
+  satirlar.forEach((s, i) => satir(s, 1155 + i * 60, 41, 3));
 }
 const full = p => { const cv = document.createElement("canvas"); cv.width = cv.height = SIZE; drawCard(cv, p.ad); return cv; };
 const cache = new Map(); // no -> Promise<Blob>, tıklamadan önce hazırlanır
@@ -338,7 +334,6 @@ function yukleAc(acik){
   confirmKaydet = false; $("kaydet").textContent = "Listeyi kaydet";
   $("yukle").classList.toggle("gizli", !acik);
   $("vazgec").classList.toggle("gizli", !st.liste);
-  if (acik && st.liste) $("kandil").value = st.liste.kandil;
 }
 $("yeniListe").addEventListener("click", () => { yukleAc(true); $("yukle").scrollIntoView({ behavior: "smooth" }); });
 $("vazgec").addEventListener("click", () => yukleAc(false));
@@ -354,12 +349,10 @@ async function yenile(){
 (async () => {
   if (!st.token) return girisGerekli();
   try {
-    [imgs.bg, imgs.logo] = await Promise.all([load(GORSEL + "arka.jpg"), load(GORSEL + "logo.png")]);
-    await Promise.all([
-      document.fonts.load('600 100px "Cormorant Garamond"', "Regaib"),
-      document.fonts.load('italic 500 100px "Cormorant Garamond"', "Kandilinizi"),
-      document.fonts.load("400 100px Marcellus", "ÇĞİÖŞÜ TEBRİK EDERİM"),
-    ]).catch(() => {});
+    [zemin] = await Promise.all([
+      load(GORSEL + "mirac.png"),
+      document.fonts.load("400 52px Marcellus", "ÇĞİÖŞÜ")
+    ]);
     await yenile();
   } catch (e) { if (st.token && $("durum").textContent === "Yükleniyor…") $("durum").textContent = "Liste açılamadı: " + e.message; }
 })();

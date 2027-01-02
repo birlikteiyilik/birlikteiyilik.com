@@ -1,7 +1,7 @@
 // Kandil tebrik listesi API'si (/yonetim/kandil). Yalnızca yönetici oturumuyla çalışır.
 //
 // Depo herkese açık olduğu için isimler ve telefonlar depoda değil, veritabanında durur:
-//   kandil-liste.json → [ { kandil, kisiler: [{ no, ad, wa }], gonderilen: { [no]: tarih }, guncellendi, guncelleyen } ]
+//   kandil-liste.json → [ { kandil, kisiler: [{ no, ad, wa }], gonderilen: { [no]: tarih }, miracGonderilen?: { [no]: tarih }, guncellendi, guncelleyen } ]
 // `wa` ülke koduyla tam numaradır (Türkiye: 90 + 10 hane), wa.me bağlantısında olduğu gibi.
 //
 //   GET                                                   → { liste, surum, kullanici }
@@ -93,7 +93,15 @@ async function listeyiKaydet(body, user) {
   return surum;
 }
 
-async function isaretle(body) {
+// Aynı kişi listesi kullanılır. Eski açık sekmeler Regaib işaretlerine erişmeye devam eder.
+function kartListesi(liste, alan) {
+  if (!liste) return null;
+  const { miracGonderilen, ...kayit } = liste;
+  if (alan === 'gonderilen') return kayit;
+  return { ...kayit, kandil: 'Mirâc Kandili', gonderilen: miracGonderilen || {} };
+}
+
+async function isaretle(body, alan) {
   const no = Number(body.no);
   if (!Number.isInteger(no)) throw new IstekHatasi('Kişi numarası geçersiz.');
   // İki kişi aynı anda işaretlerse sürüm çakışır: güncel listeyle birkaç kez yeniden denenir.
@@ -102,10 +110,10 @@ async function isaretle(body) {
     const liste = mevcut.records[0];
     if (!liste) throw new IstekHatasi('Önce bir liste yükleyin.', 404);
     if (!liste.kisiler.some((kisi) => kisi.no === no)) throw new IstekHatasi('Bu kişi listede yok.', 404);
-    const gonderilen = { ...(liste.gonderilen || {}) };
+    const gonderilen = { ...(liste[alan] || {}) };
     if (body.gonderildi === false) delete gonderilen[no];
     else gonderilen[no] = new Date().toISOString();
-    const surum = await saveArchive(KANDIL_ARSIVI, [{ ...liste, gonderilen }], mevcut.version);
+    const surum = await saveArchive(KANDIL_ARSIVI, [{ ...liste, [alan]: gonderilen }], mevcut.version);
     if (surum !== null) return { surum, gonderilen };
   }
   throw new IstekHatasi('Liste şu an çok sık değişiyor, birazdan yeniden deneyin.', 409);
@@ -120,15 +128,16 @@ export default async function handler(req) {
   if (!user) return yanit({ error: 'Yönetici oturumu gerekli. Yönetim paneline yeniden giriş yapın.' }, 401);
   if (!storeConfigured()) return yanit({ error: 'Veri deposu ayarlı değil.' }, 503);
   try {
+    const alan = new URL(req.url).searchParams.get('kart') === 'mirac' ? 'miracGonderilen' : 'gonderilen';
     if (req.method === 'GET') {
       const mevcut = await loadArchive(KANDIL_ARSIVI);
-      return yanit({ liste: mevcut.records[0] || null, surum: mevcut.version, kullanici: kimin(user) });
+      return yanit({ liste: kartListesi(mevcut.records[0] || null, alan), surum: mevcut.version, kullanici: kimin(user) });
     }
     let body;
     try { body = await req.json(); } catch { throw new IstekHatasi('İstek biçimi geçersiz.'); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new IstekHatasi('İstek biçimi geçersiz.');
     if (body.action === 'liste-kaydet') return yanit({ ok: true, surum: await listeyiKaydet(body, user) });
-    if (body.action === 'isaretle') return yanit({ ok: true, ...await isaretle(body) });
+    if (body.action === 'isaretle') return yanit({ ok: true, ...await isaretle(body, alan) });
     throw new IstekHatasi('Bilinmeyen işlem.');
   } catch (error) {
     if (error instanceof IstekHatasi) return yanit({ error: error.message }, error.status);
