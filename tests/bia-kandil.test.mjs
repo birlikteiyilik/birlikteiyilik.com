@@ -131,3 +131,12 @@ test('Mirâc sayfası isim alanı boş tam boy şablonu ve yerel yazı tipini ku
   const png = await readFile(new URL('../yonetim/kandil-gorsel/mirac.png', import.meta.url));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1600, 1600]);
 });
+
+test('küçük önizleme tam boy PNG’den ayrı ve hafif kalır', async () => {
+  const pul = await readFile(new URL('../yonetim/kandil-gorsel/mirac-288.webp', import.meta.url));
+  assert.equal(pul.toString('ascii', 8, 12), 'WEBP');
+  assert.ok(pul.length < 32 * 1024);
+  const sayfa = await readFile(new URL('../yonetim/kandil.html', import.meta.url), 'utf8');
+  assert.match(sayfa, /mirac-288\.webp/);
+  assert.match(sayfa, /const SIZE = 1600/);
+});
