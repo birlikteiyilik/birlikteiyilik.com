@@ -22,10 +22,10 @@ async function token(role = 'admin', { exp = Math.floor(Date.now() / 1000) + 360
   return `${header}.${payload}.${Buffer.from(signature).toString('base64url')}`;
 }
 
-async function istek({ method = 'GET', body, yetki } = {}) {
+async function istek({ method = 'GET', body, yetki, mirac = false } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (yetki !== null) headers.Authorization = `Bearer ${yetki || await token()}`;
-  const response = await handler(new Request('https://www.birlikteiyilik.com/api/bia-kandil', {
+  const response = await handler(new Request('https://www.birlikteiyilik.com/api/bia-kandil' + (mirac ? '?kart=mirac' : ''), {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body)
   }));
   return { status: response.status, headers: response.headers, body: await response.json() };
@@ -100,4 +100,34 @@ test('sayfa depoda isim ya da telefon taşımaz ve API ile konuşur', async () =
   assert.match(sayfa, /\/api\/bia-kandil/);
   assert.match(sayfa, /noindex/);
   assert.doesNotMatch(sayfa, /9055\d{8}|05\d{2} ?\d{3} ?\d{2} ?\d{2}/);
+});
+
+test('Mirâc aynı kişileri kullanır, Regaib işaretlerini değiştirmez', async () => {
+  assert.equal((await istek({ mirac: true, yetki: null })).status, 401);
+  assert.equal((await istek({ mirac: true })).body.liste, null);
+  await istek({ method: 'POST', body: { action: 'liste-kaydet', kandil: 'Regaib Kandili', kisiler: kisiler(), surum: 0 } });
+  await istek({ method: 'POST', body: { action: 'isaretle', no: 1 } });
+  const eski = (await istek()).body;
+  const oku = async () => (await istek({ mirac: true })).body;
+  const yeni = await oku();
+  assert.equal(yeni.surum, eski.surum);
+  assert.equal(yeni.liste.kandil, 'Mirâc Kandili');
+  assert.deepEqual(yeni.liste.kisiler, eski.liste.kisiler);
+  assert.deepEqual(yeni.liste.gonderilen, {});
+  const isaret = gonderildi => istek({ mirac: true, method: 'POST', body: { action: 'isaretle', no: 2, gonderildi } });
+  assert.equal((await isaret(true)).status, 200);
+  assert.deepEqual(Object.keys((await oku()).liste.gonderilen), ['2']);
+  assert.deepEqual((await istek()).body.liste.gonderilen, eski.liste.gonderilen);
+  await isaret(false);
+  assert.deepEqual((await oku()).liste.gonderilen, {});
+  assert.deepEqual((await istek()).body.liste.gonderilen, eski.liste.gonderilen);
+});
+
+test('Mirâc sayfası isim alanı boş tam boy şablonu ve yerel yazı tipini kullanır', async () => {
+  const sayfa = await readFile(new URL('../yonetim/kandil.html', import.meta.url), 'utf8');
+  assert.ok(sayfa.includes('/api/bia-kandil?kart=mirac'));
+  assert.ok(sayfa.includes('mirac.png') && sayfa.includes('marcellus.ttf'));
+  assert.doesNotMatch(sayfa, /Regaib|Üç Ayların İlk Kandili/);
+  const png = await readFile(new URL('../yonetim/kandil-gorsel/mirac.png', import.meta.url));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1600, 1600]);
 });
