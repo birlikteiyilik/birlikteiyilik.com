@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-square.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&display=swap" media="print" onload="this.media='all'">
 <!--
   Kandil tebrik listesi: her kişiye isimli tebrik kartı, Kopyala + WhatsApp'ta Gönder.
   Bu dosyada isim ya da telefon YOKTUR (depo herkese açık). Liste /api/bia-kandil üzerinden
@@ -40,7 +40,7 @@ li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;align-ite
 li.sent{background:var(--done)}
 .thumb{width:96px;height:96px;border-radius:6px;border:0;padding:0;cursor:zoom-in;background:#efe6d6;box-shadow:0 4px 14px -6px rgba(60,40,10,.35)}
 .thumb img{width:100%;height:100%;display:block;border-radius:6px}
-.thumb img[src=""]{visibility:hidden}
+.thumb img:not([src]){visibility:hidden}
 .who{display:grid;gap:2px}
 .name{font:600 22px/1.15 "Cormorant Garamond",Georgia,serif}
 .tel{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -111,6 +111,7 @@ dialog button{position:absolute;top:8px;right:8px;width:44px;height:44px;border-
       <label class="opt"><input type="checkbox" id="web"> Bilgisayarda WhatsApp Web ile aç</label>
       <button class="ghost" id="yeniListe" type="button">Listeyi değiştir</button>
     </div>
+    <p class="note" id="kartDurum" role="status">Tam boy kart hazırlanıyor…</p>
     <ul id="list"></ul>
   </div>
   <p class="note" id="durum">Yükleniyor…</p>
@@ -125,14 +126,20 @@ const GORSEL = "/yonetim/kandil-gorsel/";
 const SIZE = 1600; // WhatsApp görselleri zaten 1600 px'e indiriyor
 const $ = id => document.getElementById(id);
 const st = { token: sessionStorage.getItem("biaToken") || "", liste: null, surum: 0, copied: null, aday: null };
-let zemin;
+let zemin, kucukZemin, kartHazir;
 let useWeb = false;
 try { useWeb = localStorage.getItem("kandil-web") === "1"; } catch (e) {}
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtTel = w => w.startsWith("90") && w.length === 12 ? `0${w.slice(2,5)} ${w.slice(5,8)} ${w.slice(8,10)} ${w.slice(10)}` : `+${w}`;
 const waLink = p => useWeb ? `https://web.whatsapp.com/send?phone=${p.wa}` : `https://wa.me/${p.wa}`;
-const load = src => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; });
+async function load(src, priority){
+  const img = new Image();
+  img.fetchPriority = priority;
+  img.src = GORSEL + src;
+  await img.decode();
+  return img;
+}
 let toastTimer;
 function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 6000); }
 
@@ -154,11 +161,11 @@ function girisGerekli(){
 /* ---------- Kart ---------- */
 // Onaylı şablonda başlık, ince düzeltme işareti ve logo sabittir.
 // Adı 1600 px koordinatlarında dizerek önizleme ve kopyada aynı satırları kullan.
-function drawCard(canvas, name){
+function drawCard(canvas, name, arkaPlan){
   const c = canvas.getContext("2d");
   c.scale(canvas.width / SIZE, canvas.height / SIZE);
   c.imageSmoothingQuality = "high";
-  c.drawImage(zemin, 0, 0, SIZE, SIZE);
+  c.drawImage(arkaPlan, 0, 0, SIZE, SIZE);
   c.fillStyle = "#153a42";
   const ad = name.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
   const genislik = s => c.measureText(s).width;
@@ -183,9 +190,13 @@ function drawCard(canvas, name){
   }
   satirlar.forEach((s, i) => satir(s, 1155 + i * 60, 41, 3));
 }
-const full = p => { const cv = document.createElement("canvas"); cv.width = cv.height = SIZE; drawCard(cv, p.ad); return cv; };
+const full = p => { const cv = document.createElement("canvas"); cv.width = cv.height = SIZE; drawCard(cv, p.ad, zemin); return cv; };
 const cache = new Map(); // no -> Promise<Blob>, tıklamadan önce hazırlanır
-function pngOf(p){
+async function pngOf(p){
+  if (!zemin) {
+    await kartHazir;
+    if (!zemin || kisi(p.no) !== p) throw new Error("Kart hazır değil.");
+  }
   if (!cache.has(p.no)){
     cache.set(p.no, new Promise((res, rej) => full(p).toBlob(b => b ? res(b) : rej(new Error("png")), "image/png")));
     if (cache.size > 6) cache.delete(cache.keys().next().value);
@@ -193,20 +204,31 @@ function pngOf(p){
   return cache.get(p.no);
 }
 const thumbs = new Map();
-let filling = false;
-function fillThumbs(){ // küçük resimleri birkaç kişi birden çizer, sayfayı dondurmaz
-  if (filling) return; filling = true;
-  const step = () => {
-    const eksik = [...$("list").querySelectorAll("li[data-no]")].filter(li => !thumbs.has(+li.dataset.no)).slice(0, 6);
-    if (!eksik.length){ filling = false; return; }
-    for (const li of eksik){
-      const p = kisi(li.dataset.no), cv = document.createElement("canvas");
-      cv.width = cv.height = 288; drawCard(cv, p.ad); thumbs.set(p.no, cv.toDataURL("image/jpeg", .85));
-      li.querySelector(".thumb img").src = thumbs.get(p.no);
-    }
-    setTimeout(step, 0);
-  };
-  step();
+// Yalnızca ekrandaki ve yakındaki kartları çiz. Filtre değişince eski satırları bırak.
+function fillThumb(li){
+  if (!li.isConnected) return;
+  const p = kisi(li.dataset.no);
+  if (!p) return;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 288;
+  drawCard(cv, p.ad, kucukZemin);
+  const src = cv.toDataURL("image/jpeg", .85);
+  thumbs.set(p.no, src);
+  li.querySelector(".thumb img").src = src;
+}
+const gorunen = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    gorunen.unobserve(entry.target);
+    fillThumb(entry.target);
+  }
+}, { rootMargin: "300px" });
+function fillThumbs(){
+  gorunen.disconnect();
+  if (!kucukZemin) return;
+  for (const li of $("list").querySelectorAll("li[data-no]")) {
+    if (!thumbs.has(+li.dataset.no)) gorunen.observe(li);
+  }
 }
 
 /* ---------- Liste ---------- */
@@ -220,7 +242,7 @@ function render(){
   $("count").textContent = `${kisiler().length} kişi · ${kisiler().filter(p => gonderildi(p.no)).length} gönderildi`;
   $("list").innerHTML = rows.length ? rows.map(p => `
     <li class="${gonderildi(p.no) ? "sent" : ""}" data-no="${p.no}">
-      <button class="thumb" type="button" data-act="view" aria-label="${esc(p.ad)} kartını büyüt"><img alt="" src="${thumbs.get(p.no) || ""}"></button>
+      <button class="thumb" type="button" data-act="view" aria-label="${esc(p.ad)} kartını büyüt"><img alt="" ${thumbs.has(p.no) ? 'src="' + thumbs.get(p.no) + '"' : ""}></button>
       <div class="who"><span class="name">${esc(p.ad)}</span><span class="tel">${esc(fmtTel(p.wa))}</span>
         ${gonderildi(p.no) ? `<span class="state">Gönderildi · <button type="button" data-act="undo">geri al</button></span>` : ""}</div>
       <div class="acts">
@@ -230,7 +252,9 @@ function render(){
     </li>`).join("") : `<li class="empty">Bu isimde kimse yok.</li>`;
   fillThumbs();
 }
-function showBig(p, failed){
+async function showBig(p, failed){
+  if (!zemin) await kartHazir;
+  if (!zemin || kisi(p.no) !== p) return;
   $("big").src = full(p).toDataURL("image/png"); $("big").alt = `${p.ad} için kart`;
   $("dnote").textContent = failed ? "Otomatik kopyalanamadı: görsele sağ tıklayıp “Görüntüyü Kopyala” de, sonra Gönder'e bas." : "Kişiye gidecek kart.";
   $("dlg").showModal();
@@ -245,6 +269,12 @@ async function isaretle(p, deger){
 $("list").addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if (!el) return;
   const p = kisi(el.closest("li").dataset.no), act = el.dataset.act;
+  if (!zemin && act === "send") {
+    e.preventDefault();
+    toast($("kartDurum").textContent);
+    return;
+  }
+  if (!zemin && act !== "undo") toast($("kartDurum").textContent);
   if (act === "view") return showBig(p, false);
   if (act === "undo") return isaretle(p, false);
   if (act === "copy"){
@@ -259,7 +289,7 @@ $("list").addEventListener("click", e => {
     if (!gonderildi(p.no)) setTimeout(() => isaretle(p, true), 300);
   }
 });
-const prep = e => { const li = e.target.closest && e.target.closest("li[data-no]"); if (li) pngOf(kisi(li.dataset.no)); };
+const prep = e => { if (!zemin) return; const li = e.target.closest && e.target.closest("li[data-no]"); if (li) pngOf(kisi(li.dataset.no)); };
 $("list").addEventListener("pointerover", prep);
 $("list").addEventListener("focusin", prep);
 $("q").addEventListener("input", render);
@@ -342,20 +372,35 @@ async function yenile(){
   const v = await api();
   st.liste = v.liste; st.surum = v.surum; $("kim").textContent = v.kullanici || "";
   $("durum").textContent = "";
+  st.copied = null;
   if (!st.liste){ $("listeAlani").classList.add("gizli"); yukleAc(true); return; }
   yukleAc(false); thumbs.clear(); cache.clear(); $("listeAlani").classList.remove("gizli"); render();
 }
 
-(async () => {
-  if (!st.token) return girisGerekli();
+async function kartlariHazirla(){
+  const font = document.fonts.load("400 52px Marcellus", "ÇĞİÖŞÜ");
+  const onizleme = load("mirac-288.webp", "high");
+  const asil = load("mirac.png", "low");
+  Promise.all([onizleme, font]).then(([img]) => {
+    if (kucukZemin) return;
+    kucukZemin = img;
+    fillThumbs();
+  }).catch(() => { /* Önizleme yoksa tam boy şablonu kullan. */ });
   try {
-    [zemin] = await Promise.all([
-      load(GORSEL + "mirac.png"),
-      document.fonts.load("400 52px Marcellus", "ÇĞİÖŞÜ")
-    ]);
-    await yenile();
-  } catch (e) { if (st.token && $("durum").textContent === "Yükleniyor…") $("durum").textContent = "Liste açılamadı: " + e.message; }
-})();
+    [zemin] = await Promise.all([asil, font]);
+    if (!kucukZemin) { kucukZemin = zemin; fillThumbs(); }
+    $("kartDurum").hidden = true;
+  } catch {
+    $("kartDurum").textContent = "Kart yüklenemedi. Lütfen sayfayı yenileyin.";
+  }
+}
+if (!st.token) girisGerekli();
+else {
+  yenile().catch(e => {
+    if (!$("girisDugme")) $("durum").textContent = "Liste açılamadı: " + e.message;
+  });
+  kartHazir = kartlariHazirla();
+}
 }
 </script>
 </body>
